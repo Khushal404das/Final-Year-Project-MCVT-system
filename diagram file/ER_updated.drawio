@@ -1,0 +1,207 @@
+<mxfile host="app.diagrams.net" agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) draw.io/29.6.6 Chrome/144.0.7559.236 Electron/40.8.4 Safari/537.36">
+  <diagram name="ER Diagram" id="gnpYRAKA-NeRftAq29mU">
+    <mxGraphModel dx="1229" dy="729" grid="0" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="850" pageHeight="1100" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="8FRUbx71UWvdTxL9wxwY-1" parent="1" style="group;strokeWidth=2;" value="" vertex="1">
+          <mxGeometry height="166" width="185" x="73" y="99" as="geometry" />
+        </mxCell>
+        <mxCell id="8FRUbx71UWvdTxL9wxwY-2" parent="8FRUbx71UWvdTxL9wxwY-1" style="rounded=0;html=1;fontStyle=1;fontSize=11;fillColor=#ffffff;strokeColor=#000000;align=center;strokeWidth=2;" value="&lt;font style=&quot;font-size: 14px;&quot;&gt;CAMERA&lt;/font&gt;" vertex="1">
+          <mxGeometry height="28" width="185" as="geometry" />
+        </mxCell>
+        <mxCell id="8FRUbx71UWvdTxL9wxwY-3" parent="8FRUbx71UWvdTxL9wxwY-1" style="rounded=0;html=1;fontSize=10;fillColor=#ffffff;strokeColor=#000000;align=left;spacingLeft=8;verticalAlign=top;strokeWidth=2;" value="&lt;b&gt;PK  CameraID&lt;br&gt;      Name&lt;br&gt;      Source (file / RTSP)&lt;br&gt;      Width&lt;br&gt;      Height&lt;br&gt;      FPS&lt;br&gt;      ResolutionWeight&lt;br&gt;      Status&lt;br&gt;      SessionStart&lt;/b&gt;" vertex="1">
+          <mxGeometry height="138" width="185" y="28" as="geometry" />
+        </mxCell>
+        <mxCell id="8FRUbx71UWvdTxL9wxwY-4" parent="1" style="group;strokeWidth=2;" value="" vertex="1">
+          <mxGeometry height="250" width="215" x="330" y="60" as="geometry" />
+        </mxCell>
+        <mxCell id="8FRUbx71UWvdTxL9wxwY-5" parent="8FRUbx71UWvdTxL9wxwY-4" style="rounded=0;html=1;fontStyle=1;fontSize=11;fillColor=#ffffff;strokeColor=#000000;align=center;strokeWidth=2;" value="&lt;font style=&quot;font-size: 14px;&quot;&gt;SIGHTING (TRACK / CLIP)&lt;/font&gt;" vertex="1">
+          <mxGeometry height="28" width="215" as="geometry" />
+        </mxCell>
+        <mxCell id="8FRUbx71UWvdTxL9wxwY-6" parent="8FRUbx71UWvdTxL9wxwY-4" style="rounded=0;html=1;fontSize=10;fillColor=#ffffff;strokeColor=#000000;align=left;spacingLeft=8;verticalAlign=top;strokeWidth=2;" value="&lt;b&gt;PK  SightingID&lt;br&gt;FK  VehicleID&lt;br&gt;FK  CameraID&lt;br&gt;      LocalTrackID&lt;br&gt;      SessionID&lt;br&gt;      SourceVideo&lt;br&gt;      StartTime&lt;br&gt;      EndTime&lt;br&gt;      StartOffset&lt;br&gt;      EndOffset&lt;br&gt;      BestScore&lt;br&gt;      Frames&lt;br&gt;      Width&lt;br&gt;      Height&lt;br&gt;      BBoxData&lt;/b&gt;" vertex="1">
+          <mxGeometry height="222" width="215" y="28" as="geometry" />
+        </mxCell>
+        <mxCell id="8FRUbx71UWvdTxL9wxwY-7" parent="1" style="group;strokeWidth=2;" value="" vertex="1">
+          <mxGeometry height="208" width="205" x="610" y="66" as="geometry" />
+        </mxCell>
+        <mxCell id="8FRUbx71UWvdTxL9wxwY-8" parent="8FRUbx71UWvdTxL9wxwY-7" style="rounded=0;html=1;fontStyle=1;fontSize=11;fillColor=#ffffff;strokeColor=#000000;align=center;strokeWidth=2;" value="&lt;font style=&quot;font-size: 14px;&quot;&gt;VEHICLE&lt;/font&gt;" vertex="1">
+          <mxGeometry height="28" width="205" as="geometry" />
+        </mxCell>
+        <mxCell id="8FRUbx71UWvdTxL9wxwY-9" parent="8FRUbx71UWvdTxL9wxwY-7" style="rounded=0;html=1;fontSize=10;fillColor=#ffffff;strokeColor=#000000;align=left;spacingLeft=8;verticalAlign=top;strokeWidth=2;" value="&lt;b&gt;PK  VehicleID (VH-...)&lt;br&gt;      Seq&lt;br&gt;      Type&lt;br&gt;      Color&lt;br&gt;      Motion&lt;br&gt;      FirstSeen&lt;br&gt;      LastSeen&lt;br&gt;      FirstCamera&lt;br&gt;      LastCamera&lt;br&gt;      ThumbPath&lt;br&gt;      EmbeddingCount&lt;br&gt;FK  MergedInto&lt;/b&gt;" vertex="1">
+          <mxGeometry height="180" width="205" y="28" as="geometry" />
+        </mxCell>
+        <mxCell id="8FRUbx71UWvdTxL9wxwY-16" parent="1" style="group;strokeWidth=2;" value="" vertex="1">
+          <mxGeometry height="105" width="215" x="330" y="417" as="geometry" />
+        </mxCell>
+        <mxCell id="8FRUbx71UWvdTxL9wxwY-17" parent="8FRUbx71UWvdTxL9wxwY-16" style="rounded=0;html=1;fontStyle=1;fontSize=11;fillColor=#ffffff;strokeColor=#000000;align=center;strokeWidth=2;" value="&lt;font style=&quot;font-size: 14px;&quot;&gt;FEATURE_EMBEDDING&lt;/font&gt;" vertex="1">
+          <mxGeometry height="26.727272727272727" width="215" as="geometry" />
+        </mxCell>
+        <mxCell id="8FRUbx71UWvdTxL9wxwY-18" parent="8FRUbx71UWvdTxL9wxwY-16" style="rounded=0;html=1;fontSize=10;fillColor=#ffffff;strokeColor=#000000;align=left;spacingLeft=8;verticalAlign=top;strokeWidth=2;" value="&lt;b&gt;PK  EmbeddingID&lt;br&gt;FK  VehicleID&lt;br&gt;FK  CameraID&lt;br&gt;      FeatureVector (2048-d)&lt;br&gt;      Timestamp&lt;/b&gt;" vertex="1">
+          <mxGeometry height="78.27272727272728" width="215" y="26.727272727272727" as="geometry" />
+        </mxCell>
+        <mxCell id="8FRUbx71UWvdTxL9wxwY-43" parent="1" style="group;strokeWidth=2;" value="" vertex="1">
+          <mxGeometry height="166" width="205" x="640" y="430" as="geometry" />
+        </mxCell>
+        <mxCell id="8FRUbx71UWvdTxL9wxwY-44" parent="8FRUbx71UWvdTxL9wxwY-43" style="rounded=0;html=1;fontStyle=1;fontSize=11;fillColor=#ffffff;strokeColor=#000000;align=center;strokeWidth=2;" value="&lt;font style=&quot;font-size: 14px;&quot;&gt;VIDEO_REQUEST&lt;/font&gt;" vertex="1">
+          <mxGeometry height="28" width="205" as="geometry" />
+        </mxCell>
+        <mxCell id="8FRUbx71UWvdTxL9wxwY-45" parent="8FRUbx71UWvdTxL9wxwY-43" style="rounded=0;html=1;fontSize=10;fillColor=#ffffff;strokeColor=#000000;align=left;spacingLeft=8;verticalAlign=top;strokeWidth=2;" value="&lt;b&gt;PK  RequestID&lt;br&gt;FK  VehicleID&lt;br&gt;FK  RequestedBy (UserID)&lt;br&gt;      RecipientEmail (optional)&lt;br&gt;      Status&lt;br&gt;      Message&lt;br&gt;      OutputVideoPath&lt;br&gt;      CreatedAt&lt;br&gt;      UpdatedAt&lt;/b&gt;" vertex="1">
+          <mxGeometry height="138" width="205" y="28" as="geometry" />
+        </mxCell>
+        <mxCell id="er-upd-sw" parent="1" style="group;strokeWidth=2;" value="" vertex="1">
+          <mxGeometry height="124" width="185" x="72" y="410" as="geometry" />
+        </mxCell>
+        <mxCell id="er-upd-sw-h" parent="er-upd-sw" style="rounded=0;html=1;fontStyle=1;fontSize=11;fillColor=#ffffff;strokeColor=#000000;align=center;strokeWidth=2;" value="&lt;font style=&quot;font-size: 14px;&quot;&gt;SWITCH_EVENT&lt;/font&gt;" vertex="1">
+          <mxGeometry height="28" width="185" as="geometry" />
+        </mxCell>
+        <mxCell id="er-upd-sw-b" parent="er-upd-sw" style="rounded=0;html=1;fontSize=10;fillColor=#ffffff;strokeColor=#000000;align=left;spacingLeft=8;verticalAlign=top;strokeWidth=2;" value="&lt;b&gt;PK  SwitchID&lt;br&gt;FK  VehicleID&lt;br&gt;FK  FromCamera&lt;br&gt;FK  ToCamera&lt;br&gt;      Reason&lt;br&gt;      Timestamp&lt;/b&gt;" vertex="1">
+          <mxGeometry height="96" width="185" y="28" as="geometry" />
+        </mxCell>
+        <mxCell id="er-upd-user" parent="1" style="group;strokeWidth=2;" value="" vertex="1">
+          <mxGeometry height="110" width="185" x="597" y="660" as="geometry" />
+        </mxCell>
+        <mxCell id="er-upd-user-h" parent="er-upd-user" style="rounded=0;html=1;fontStyle=1;fontSize=11;fillColor=#ffffff;strokeColor=#000000;align=center;strokeWidth=2;" value="&lt;font style=&quot;font-size: 14px;&quot;&gt;USER&lt;/font&gt;" vertex="1">
+          <mxGeometry height="28" width="185" as="geometry" />
+        </mxCell>
+        <mxCell id="er-upd-user-b" parent="er-upd-user" style="rounded=0;html=1;fontSize=10;fillColor=#ffffff;strokeColor=#000000;align=left;spacingLeft=8;verticalAlign=top;strokeWidth=2;" value="&lt;b&gt;PK  UserID&lt;br&gt;      Username&lt;br&gt;      PasswordHash&lt;br&gt;      Role&lt;br&gt;      CreatedAt&lt;/b&gt;" vertex="1">
+          <mxGeometry height="82" width="185" y="28" as="geometry" />
+        </mxCell>
+        <mxCell id="er-upd-log" parent="1" style="group;strokeWidth=2;" value="" vertex="1">
+          <mxGeometry height="110" width="185" x="172" y="636" as="geometry" />
+        </mxCell>
+        <mxCell id="er-upd-log-h" parent="er-upd-log" style="rounded=0;html=1;fontStyle=1;fontSize=11;fillColor=#ffffff;strokeColor=#000000;align=center;strokeWidth=2;" value="&lt;font style=&quot;font-size: 14px;&quot;&gt;LOG&lt;/font&gt;" vertex="1">
+          <mxGeometry height="28" width="185" as="geometry" />
+        </mxCell>
+        <mxCell id="er-upd-log-b" parent="er-upd-log" style="rounded=0;html=1;fontSize=10;fillColor=#ffffff;strokeColor=#000000;align=left;spacingLeft=8;verticalAlign=top;strokeWidth=2;" value="&lt;b&gt;PK  LogID&lt;br&gt;      Timestamp&lt;br&gt;      Level&lt;br&gt;      Source&lt;br&gt;      Message&lt;/b&gt;" vertex="1">
+          <mxGeometry height="82" width="185" y="28" as="geometry" />
+        </mxCell>
+        <mxCell id="er-upd-e1" edge="1" parent="1" source="8FRUbx71UWvdTxL9wxwY-1" style="endArrow=ERmany;startArrow=ERone;strokeColor=#000000;strokeWidth=2;edgeStyle=orthogonalEdgeStyle;rounded=0;exitX=1;exitY=0.35;exitDx=0;exitDy=0;entryX=0;entryY=0.232;entryDx=0;entryDy=0;" target="8FRUbx71UWvdTxL9wxwY-4" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="er-upd-e1-1s" connectable="0" parent="er-upd-e1" style="text;html=1;fontSize=12;strokeColor=none;fillColor=none;strokeWidth=2;align=center;verticalAlign=middle;labelBackgroundColor=#ffffff;" value="1" vertex="1">
+          <mxGeometry relative="1" x="-0.75" as="geometry">
+            <mxPoint x="10" y="-10" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="er-upd-e1-Nt" connectable="0" parent="er-upd-e1" style="text;html=1;fontSize=12;strokeColor=none;fillColor=none;strokeWidth=2;align=center;verticalAlign=middle;labelBackgroundColor=#ffffff;" value="N" vertex="1">
+          <mxGeometry relative="1" x="0.75" as="geometry">
+            <mxPoint x="10" y="-10" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="er-upd-e2" edge="1" parent="1" source="8FRUbx71UWvdTxL9wxwY-7" style="endArrow=ERmany;startArrow=ERone;strokeColor=#000000;strokeWidth=2;edgeStyle=orthogonalEdgeStyle;rounded=0;exitX=0;exitY=0.35;exitDx=0;exitDy=0;entryX=1;entryY=0.291;entryDx=0;entryDy=0;" target="8FRUbx71UWvdTxL9wxwY-4" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="er-upd-e2-1s" connectable="0" parent="er-upd-e2" style="text;html=1;fontSize=12;strokeColor=none;fillColor=none;strokeWidth=2;align=center;verticalAlign=middle;labelBackgroundColor=#ffffff;" value="1" vertex="1">
+          <mxGeometry relative="1" x="-0.75" as="geometry">
+            <mxPoint x="10" y="-10" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="er-upd-e2-Nt" connectable="0" parent="er-upd-e2" style="text;html=1;fontSize=12;strokeColor=none;fillColor=none;strokeWidth=2;align=center;verticalAlign=middle;labelBackgroundColor=#ffffff;" value="N" vertex="1">
+          <mxGeometry relative="1" x="0.75" as="geometry">
+            <mxPoint x="10" y="-10" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="er-upd-e3" edge="1" parent="1" style="endArrow=ERmany;startArrow=ERone;strokeColor=#000000;strokeWidth=2;edgeStyle=orthogonalEdgeStyle;rounded=0;entryX=0.75;entryY=0;entryDx=0;entryDy=0;" target="8FRUbx71UWvdTxL9wxwY-16" value="">
+          <mxGeometry relative="1" x="0.1132" as="geometry">
+            <Array as="points">
+              <mxPoint x="649.3" y="298" />
+              <mxPoint x="591.1" y="298" />
+              <mxPoint x="591.1" y="380" />
+              <mxPoint x="491.3" y="380" />
+            </Array>
+            <mxPoint x="649.31" y="271.53" as="sourcePoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="er-upd-e3-1s" connectable="0" parent="er-upd-e3" style="text;html=1;fontSize=12;strokeColor=none;fillColor=none;strokeWidth=2;align=center;verticalAlign=middle;labelBackgroundColor=#ffffff;" value="1" vertex="1">
+          <mxGeometry relative="1" x="-0.3275" as="geometry">
+            <mxPoint x="10" y="-10" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="er-upd-e3-Nt" connectable="0" parent="er-upd-e3" style="text;html=1;fontSize=12;strokeColor=none;fillColor=none;strokeWidth=2;align=center;verticalAlign=middle;labelBackgroundColor=#ffffff;" value="N" vertex="1">
+          <mxGeometry relative="1" x="0.7198" as="geometry">
+            <mxPoint x="10" y="-10" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="er-upd-e4" edge="1" parent="1" source="8FRUbx71UWvdTxL9wxwY-1" style="endArrow=ERmany;startArrow=ERone;strokeColor=#000000;strokeWidth=2;edgeStyle=orthogonalEdgeStyle;rounded=0;exitX=1;exitY=0.85;exitDx=0;exitDy=0;entryX=0.25;entryY=0;entryDx=0;entryDy=0;" target="8FRUbx71UWvdTxL9wxwY-16" value="">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="285" y="201" />
+              <mxPoint x="285" y="395" />
+              <mxPoint x="384" y="395" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="er-upd-e4-1s" connectable="0" parent="er-upd-e4" style="text;html=1;fontSize=12;strokeColor=none;fillColor=none;strokeWidth=2;align=center;verticalAlign=middle;labelBackgroundColor=#ffffff;" value="1" vertex="1">
+          <mxGeometry relative="1" x="-0.75" as="geometry">
+            <mxPoint x="10" y="-10" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="er-upd-e4-Nt" connectable="0" parent="er-upd-e4" style="text;html=1;fontSize=12;strokeColor=none;fillColor=none;strokeWidth=2;align=center;verticalAlign=middle;labelBackgroundColor=#ffffff;" value="N" vertex="1">
+          <mxGeometry relative="1" x="0.75" as="geometry">
+            <mxPoint x="10" y="-10" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="er-upd-e5" edge="1" parent="1" source="8FRUbx71UWvdTxL9wxwY-1" style="endArrow=ERmany;startArrow=ERone;strokeColor=#000000;strokeWidth=2;edgeStyle=orthogonalEdgeStyle;rounded=0;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="er-upd-sw" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="er-upd-e5-1s" connectable="0" parent="er-upd-e5" style="text;html=1;fontSize=12;strokeColor=none;fillColor=none;strokeWidth=2;align=center;verticalAlign=middle;labelBackgroundColor=#ffffff;" value="1" vertex="1">
+          <mxGeometry relative="1" x="-0.75" as="geometry">
+            <mxPoint x="10" y="-10" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="er-upd-e5-Nt" connectable="0" parent="er-upd-e5" style="text;html=1;fontSize=12;strokeColor=none;fillColor=none;strokeWidth=2;align=center;verticalAlign=middle;labelBackgroundColor=#ffffff;" value="N" vertex="1">
+          <mxGeometry relative="1" x="0.75" as="geometry">
+            <mxPoint x="10" y="-10" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="er-upd-e6" edge="1" parent="1" source="8FRUbx71UWvdTxL9wxwY-7" style="endArrow=ERmany;startArrow=ERone;strokeColor=#000000;strokeWidth=2;edgeStyle=orthogonalEdgeStyle;rounded=0;exitX=0.1;exitY=1;exitDx=0;exitDy=0;entryX=0.75;entryY=1;entryDx=0;entryDy=0;" target="er-upd-sw-b" value="">
+          <mxGeometry relative="1" x="-0.133" as="geometry">
+            <Array as="points">
+              <mxPoint x="660.5" y="389" />
+              <mxPoint x="610.2" y="389" />
+              <mxPoint x="610.2" y="587.9" />
+              <mxPoint x="210.8" y="587.9" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="er-upd-e6-1s" connectable="0" parent="er-upd-e6" style="text;html=1;fontSize=12;strokeColor=none;fillColor=none;strokeWidth=2;align=center;verticalAlign=middle;labelBackgroundColor=#ffffff;" value="1" vertex="1">
+          <mxGeometry relative="1" x="-0.8009" as="geometry">
+            <mxPoint x="10" y="-10" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="er-upd-e6-Nt" connectable="0" parent="er-upd-e6" style="text;html=1;fontSize=12;strokeColor=none;fillColor=none;strokeWidth=2;align=center;verticalAlign=middle;labelBackgroundColor=#ffffff;" value="N" vertex="1">
+          <mxGeometry relative="1" x="0.5179" as="geometry">
+            <mxPoint x="10" y="-10" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="er-upd-e7" edge="1" parent="1" source="8FRUbx71UWvdTxL9wxwY-7" style="endArrow=ERmany;startArrow=ERone;strokeColor=#000000;strokeWidth=2;edgeStyle=orthogonalEdgeStyle;rounded=0;exitX=0.75;exitY=1;exitDx=0;exitDy=0;entryX=0.75;entryY=0;entryDx=0;entryDy=0;" target="8FRUbx71UWvdTxL9wxwY-43" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="er-upd-e7-1s" connectable="0" parent="er-upd-e7" style="text;html=1;fontSize=12;strokeColor=none;fillColor=none;strokeWidth=2;align=center;verticalAlign=middle;labelBackgroundColor=#ffffff;" value="1" vertex="1">
+          <mxGeometry relative="1" x="-0.75" as="geometry">
+            <mxPoint x="10" y="-10" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="er-upd-e7-Nt" connectable="0" parent="er-upd-e7" style="text;html=1;fontSize=12;strokeColor=none;fillColor=none;strokeWidth=2;align=center;verticalAlign=middle;labelBackgroundColor=#ffffff;" value="N" vertex="1">
+          <mxGeometry relative="1" x="0.75" as="geometry">
+            <mxPoint x="10" y="-10" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="er-upd-e8" edge="1" parent="1" source="er-upd-user-h" style="endArrow=ERmany;startArrow=ERone;strokeColor=#000000;strokeWidth=2;edgeStyle=orthogonalEdgeStyle;rounded=0;exitX=0.346;exitY=-0.155;exitDx=0;exitDy=0;entryX=0.438;entryY=1.011;entryDx=0;entryDy=0;exitPerimeter=0;entryPerimeter=0;" target="8FRUbx71UWvdTxL9wxwY-45" value="">
+          <mxGeometry relative="1" x="-0.2739" as="geometry" />
+        </mxCell>
+        <mxCell id="er-upd-e8-1s" connectable="0" parent="er-upd-e8" style="text;html=1;fontSize=12;strokeColor=none;fillColor=none;strokeWidth=2;align=center;verticalAlign=middle;labelBackgroundColor=#ffffff;" value="1" vertex="1">
+          <mxGeometry relative="1" x="0.5913" as="geometry">
+            <mxPoint x="10" y="-10" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="er-upd-e8-Nt" connectable="0" parent="er-upd-e8" style="text;html=1;fontSize=12;strokeColor=none;fillColor=none;strokeWidth=2;align=center;verticalAlign=middle;labelBackgroundColor=#ffffff;" value="N" vertex="1">
+          <mxGeometry relative="1" x="0.6509" as="geometry">
+            <mxPoint x="10" y="-10" as="offset" />
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

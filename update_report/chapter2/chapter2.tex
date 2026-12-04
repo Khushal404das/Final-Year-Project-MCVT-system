@@ -1,0 +1,252 @@
+\chapter{Review of Literature\label{ch:lit-review}}
+
+\section{Introduction}
+
+Following one vehicle through a network of cameras is known in the literature as
+multi-target multi-camera tracking (MTMCT), or multi-camera vehicle tracking
+(MCVT) when the targets are vehicles. Almost every system we read about splits
+the work into the same four stages:
+
+\begin{enumerate}
+	\item \textbf{Detection}: find the vehicles in each frame.
+	\item \textbf{Single-camera tracking}: link the detections of one vehicle inside
+	one camera into a track.
+	\item \textbf{Appearance features (re-identification)}: describe each track with
+	a vector that stays similar for the same vehicle in other cameras.
+	\item \textbf{Cross-camera association}: decide which tracks in different cameras
+	belong to the same vehicle, usually using appearance together with time and
+	space constraints.
+\end{enumerate}
+
+Our project follows the same structure and adds two things that the systems
+below do not cover: live camera switching for an operator, and turning the result
+into a deliverable video. This chapter first reviews the building blocks we used
+for each stage, then the complete systems that influenced our design, and ends
+with the gaps that our project tries to fill.
+
+\section{Detection and Single-Camera Tracking}
+
+\subsection{One-stage detectors}
+
+Early detectors such as R-CNN looked at thousands of candidate regions one by one,
+which made them far too slow for video. YOLO \cite{redmon2016yolo} changed this by
+treating detection as a single regression from the image to boxes and class
+scores, so that one pass of the network finds every object. The family has been
+developed continuously since then; we use YOLOv8 from Ultralytics
+\cite{jocher2023yolov8}, which comes pretrained on the COCO data set
+\cite{lin2014coco}. COCO already contains the four classes we care about (car,
+motorcycle, bus and truck), so the model works out of the box. As
+Chapter~\ref{ch:detection} shows, ``works'' and ``works well on our cameras'' turned
+out to be two different things, especially for small vehicles far from the camera.
+
+Like every detector, YOLO produces several overlapping boxes for one object and
+removes the extras with non-maximum suppression (NMS): of two boxes that overlap
+by more than a chosen intersection-over-union (IoU), only the more confident one
+is kept. The choice of that IoU limit matters more than it first seems, and we
+measured its effect on our own footage (Section~\ref{sec:nms}).
+
+\subsection{SORT and DeepSORT}
+
+SORT \cite{bewley2016sort} showed that a very simple tracker can be both fast and
+accurate when the detector is good. It predicts where each track will be in the
+next frame with a Kalman filter \cite{kalman1960} and assigns the new detections
+to the predicted tracks with the Hungarian algorithm \cite{kuhn1955hungarian},
+using the IoU of the boxes as the cost. Its weakness is identity switches: when
+two vehicles cross or one is hidden for a moment, the tracker easily swaps their
+numbers. DeepSORT \cite{wojke2017deepsort} fixes much of this by adding an
+appearance descriptor to each detection and matching tracks by appearance first
+and by IoU second. We use DeepSORT for tracking inside each camera. Its
+assumption that the tracker sees every frame does not hold on our CPU, where each
+camera is analysed about once a second, and we had to add our own re-linking
+step on top of it (Chapter~\ref{ch:tracking-reid}).
+
+\section{Vehicle Re-identification}
+
+\subsection{Backbones and the IBN idea}
+
+Vehicle ReID networks are usually built on a ResNet backbone \cite{he2016resnet}
+trained to output an embedding vector, and two embeddings are compared with the
+cosine similarity. The challenge is that every camera has its own colour tone,
+brightness and contrast, and a plain network partly learns these camera
+properties instead of the vehicle. IBN-Net \cite{pan2018ibn} addresses this by
+replacing some batch normalisation layers in the early part of the network with
+instance normalisation, which removes much of the image-level style (colour and
+lighting) while keeping the content. This is exactly the problem of a white car
+that looks grey in one of our cameras because of its exposure, so we chose a
+ResNet50-IBN backbone.
+
+\subsection{Training methods and data sets}
+
+FastReID \cite{he2020fastreid} is an open-source toolbox that provides strong
+ReID baselines, including a ResNet50-IBN model trained on VeRi-776
+\cite{liu2016veri}. VeRi-776 contains about 50,000 images of 776 vehicles taken by
+20 cameras and is the standard benchmark for vehicle ReID. CityFlow
+\cite{tang2019cityflow} is a larger city-scale benchmark that also includes
+multi-camera tracking ground truth. We start from the FastReID VeRi-776 weights.
+
+Two training ideas recur in almost every strong ReID paper. The first is the
+batch-hard triplet loss \cite{hermans2017triplet}: for every image in a batch, the
+network is pushed to make its hardest positive (the least similar picture of the
+same vehicle) closer than its hardest negative (the most similar picture of a
+different vehicle) by a margin. The second is combining this with an
+identity-classification loss and a few small ``tricks'' such as label smoothing
+\cite{szegedy2016inception} and a batch-normalisation neck, as collected in the
+strong baseline of Luo et~al. \cite{luo2019bag}. Our fine-tuning in
+Section~\ref{sec:reid-finetune} follows this recipe.
+
+\subsection{Video-based ReID with recurrent networks}
+
+A track is not one image but a short sequence of crops. The simplest way to use
+this is temporal pooling: average the embeddings of all crops. McLaughlin
+et~al.\ \cite{mclaughlin2016recurrent} instead passed the per-frame CNN features
+through a recurrent neural network so that the network itself learns how to
+combine the frames, and showed that this helps person ReID on video. The gated
+recurrent unit (GRU) \cite{cho2014gru} is a lighter alternative to the LSTM with
+similar performance. We tried exactly this idea for vehicles in
+Section~\ref{sec:rnn}; the honest result is that training the CNN together with the
+GRU helped more than the GRU itself.
+
+\section{Multi-Camera Vehicle Tracking Systems}
+
+\subsection{Robust deep-network MO-MCT system}
+
+Zaman et~al.\ \cite{zaman2024robust} propose a multi-object multi-camera tracking
+framework for city traffic. Vehicles are detected with Mask R-CNN, duplicate
+detections are removed with NMS, and a ResNet-152 feature extractor is combined
+with Deep SORT for tracking, with transfer learning used for re-identification.
+They train on 40 camera feeds of the fifth AI City Challenge (Track~3) and test on
+the remaining six, reaching an IDF1 score of 0.8289 with precision 0.9026 and
+recall 0.8527. IDF1 \cite{ristani2016mtmc} measures how often a vehicle keeps its
+correct identity, which is the same property our users care about. The paper
+confirmed for us that the detection, tracking and ReID structure works on real
+city footage, but it also uses heavy models that would not run in real time on our
+hardware.
+
+\subsection{AI City Challenge 2022 system}
+
+Li et~al.\ \cite{li2022aic} describe the system that took second place in Track~1
+of the AI City Challenge 2022 with an IDF1 of 0.8437. It has four parts: strong
+detection and ReID models, single-camera tracking with augmented track prediction
+and multi-level association, a zone-based method that merges broken tracklets
+inside one camera, and spatio-temporal matching and clustering between cameras.
+They point out that a few broken tracklets or ID switches inside one camera are
+enough to cause a chain of errors later in cross-camera matching. We ran into
+exactly this effect on our CPU, and it is the reason we spent time on re-linking
+and duplicate removal inside each camera.
+
+\subsection{Dynamic Global Tracker}
+
+Most systems above work offline: they extract complete trajectories first and
+cluster them afterwards. Chen et~al.\ \cite{chen2026dgt} argue that this is slow and
+that systems tuned to one site depend too much on hand-made road topology and
+camera calibration. Their Dynamic Global Tracker performs cross-camera association
+during tracking. A Hybrid Fusion Module deals with the different resolutions of
+different cameras, and a Stable Trajectory Manager removes unstable trajectories.
+They report an IDF1 of 61.19 at 90 FPS (and 70.49 for a slower version) on the
+HST data set, using an enhanced YOLOv5 and an ensemble of ResNet-101 type
+backbones. Online operation and resolution differences are both central to our
+project, where three cameras are 720p and three are 1440p and everything has to
+happen live.
+
+\section{Spatio-Temporal Camera Link Models}
+
+Appearance alone is not enough to match vehicles across cameras, and the most
+useful extra information is \emph{where} and \emph{when} a vehicle can appear.
+Lin et~al.\ \cite{lin2025citylink} build a camera link model that learns these
+relations automatically instead of relying on manual annotation. A pre-matching
+step uses feature similarity, the number of matched pairs and the variance of
+transition times of high-quality tracks to decide which cameras are linked, and
+kernel density estimates of the transition times are added to the matching cost.
+The links restrict the search to vehicles that can physically be the same one,
+and the method reaches 61.07\% IDF1 on CityFlow~V2 among automatic camera-link
+methods.
+
+SAE-MCVT \cite{lin2025saemcvt}, by the same group, focuses on real-time operation
+and scale. Detection, tracking, geo-mapping and feature extraction run on edge
+devices next to the cameras, and only light metadata (positions and appearance
+features) is sent to a central workstation, where cross-camera association uses a
+self-supervised camera link model. It runs in real time on 2K video at 15 FPS and
+reaches an IDF1 of 61.2 on the RoundaboutHD data set.
+
+These two papers shaped our cross-camera rules more than any other work. Our
+campus has a clear driving route from the gate to the car parks, and we use the
+order of the cameras along it, together with drive times learned from the
+vehicles the system has already matched, in a much simpler form than their
+kernel density models (Chapter~\ref{ch:crosscam}).
+
+\section{Video Stitching for Surveillance}
+
+Ali et~al.\ \cite{ali2019stitching} combine the views of several CCTV cameras into
+one panoramic view as a cheaper alternative to pan-tilt-zoom cameras. Their
+pipeline has three stages: feature identification, calibration (aligning the
+images) and blending. Our cameras look at different places and share only small
+parts of their views, so a spatial panorama is not possible for us. We stitch in
+time instead, putting the clips of one vehicle one after another. The lesson we
+took from this paper is that stitching only works if the streams are synchronised,
+which is why our system plays all cameras on one shared clock
+(Section~\ref{sec:clock}).
+
+\section{Comparison}
+
+Table~\ref{tab:lit-compare} compares the reviewed systems with ours on the
+features that matter for this project. The table is about scope, not accuracy:
+the published IDF1 numbers come from different benchmarks and cannot be compared
+with each other or with our campus footage.
+
+\begin{table}[!htbp]
+	\centering
+	\small
+	\caption[Features of the reviewed systems compared with this project.]{Features of the reviewed systems compared with this project
+	($\checkmark$ = provided, -- = not provided).}
+	\label{tab:lit-compare}
+	\begin{tabular}{|l|c|c|c|c|c|c|c|}
+		\hline
+		\textbf{Work} & \textbf{Det.} & \textbf{Track.} & \textbf{ReID} &
+		\textbf{Switch.} & \textbf{Stitch.} & \textbf{Email} & \textbf{Online} \\ \hline
+		Zaman et al. \cite{zaman2024robust}   & $\checkmark$ & $\checkmark$ & $\checkmark$ & -- & -- & -- & -- \\ \hline
+		Li et al. \cite{li2022aic}            & $\checkmark$ & $\checkmark$ & $\checkmark$ & -- & -- & -- & -- \\ \hline
+		Chen et al. \cite{chen2026dgt}        & $\checkmark$ & $\checkmark$ & $\checkmark$ & -- & -- & -- & $\checkmark$ \\ \hline
+		Lin et al. \cite{lin2025citylink}     & $\checkmark$ & $\checkmark$ & $\checkmark$ & -- & -- & -- & -- \\ \hline
+		Lin et al. \cite{lin2025saemcvt}      & $\checkmark$ & $\checkmark$ & $\checkmark$ & -- & -- & -- & $\checkmark$ \\ \hline
+		Ali et al. \cite{ali2019stitching}    & -- & -- & -- & -- & $\checkmark$ & -- & $\checkmark$ \\ \hline
+		\textbf{This project}                 & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\checkmark$ \\ \hline
+	\end{tabular}
+\end{table}
+
+\section{Critical Analysis and Research Gaps}
+
+Reading these papers side by side, three gaps stood out for a project like ours.
+
+\begin{itemize}
+	\item \textbf{The operator is missing.} The systems are judged by benchmark
+	scores on complete trajectories. None of them decides, live, which camera an
+	operator should be looking at, and none turns a trajectory into a video that can
+	be handed to someone else.
+	\item \textbf{Hardware assumptions.} All of them assume one or more GPUs, and the
+	real-time ones assume a GPU per camera or per edge node. A small organisation
+	that already owns cameras and an office PC is not their target.
+	\item \textbf{Labelled data.} Strong results come from models trained on large
+	labelled data sets of the same cameras they are tested on. When a system is
+	moved to a new site, nobody is going to draw thousands of boxes and match
+	thousands of vehicles by hand.
+\end{itemize}
+
+\section{Positioning of This Work}
+
+Our project sits between these research systems and the control room. We take
+the standard four-stage pipeline, with well-known models for each stage, and put
+the effort into three practical questions: how to adapt the models to a new site
+without labels, how to keep vehicle identities when appearance fails, using the
+site's route and timing, and how to make the result useful to an operator through
+camera switching and journey videos. We do not claim higher accuracy than the
+systems above on their benchmarks; we did not run on those benchmarks.
+
+\section{Summary}
+
+The literature gave us a clear pipeline (detection, tracking, ReID and
+cross-camera association) and good components for each stage: YOLOv8, DeepSORT
+and a ResNet50-IBN trained on VeRi-776. The camera link papers convinced us that
+time and place have to be part of the identity decision, and the stitching paper
+that the cameras have to share one clock. What we did not find was a complete
+system aimed at an operator on modest hardware, which is what the rest of this
+report describes.

@@ -1,0 +1,253 @@
+\chapter{System Architecture and Design\label{ch:design}}
+
+\section{Architectural Overview}
+
+The design follows the four layers of the SRS (detection, tracking, identity and
+switching, output), shown in Figure~\ref{fig:layered}. At run time, however, the
+system is split by a different line: what has to be fast and what has to be heavy.
+Running a neural network on six cameras keeps the CPU busy all the time, and we
+did not want a slow frame to ever freeze the operator's screen. The system
+therefore runs as three processes that share one database:
+
+\begin{itemize}
+	\item \textbf{Python AI engine.} Reads the cameras, runs detection, tracking and
+	re-identification, decides vehicle identities, runs the camera switching agent
+	and builds journey videos. It is the only part that uses the neural networks.
+	\item \textbf{PHP web application.} Serves the login page, the dashboard, a small
+	REST API and the recorded media. It only reads and writes the database, so it
+	stays responsive no matter how busy the engine is.
+	\item \textbf{WebSocket hub.} A small PHP server that relays live video frames,
+	boxes and events from the engine to every open browser, and the operators'
+	commands (which vehicle to follow) back to the engine.
+	\item \textbf{SQLite database.} One file shared by the engine and the web
+	application. It holds vehicles, sightings, features, switch events, video
+	requests, users and the log.
+\end{itemize}
+
+Figure~\ref{fig:runtime} shows how the processes are connected.
+
+\begin{figure}[!htbp]
+	\centering
+	\includegraphics[width=\textwidth]{ThesisFigs/layered}
+	\caption{Layered architecture of the system.}
+	\label{fig:layered}
+\end{figure}
+
+\begin{figure}[!htbp]
+	\centering
+	\begin{tikzpicture}[
+		every node/.append style={execute at begin node=\setstretch{1}},
+		box/.style={draw, rounded corners, align=center, minimum height=1.1cm, text width=3.0cm, font=\small},
+		ext/.style={draw, dashed, align=center, minimum height=0.9cm, text width=2.4cm, font=\small},
+		arr/.style={-{Stealth[length=2.5mm]}, thick},
+		lab/.style={font=\scriptsize, midway, fill=white, inner sep=1pt}]
+		\node[ext] (cams) at (0,0) {Six cameras\\(files or RTSP)};
+		\node[box, fill=blue!8] (engine) at (5,0) {\textbf{AI engine}\\(Python)};
+		\node[box, fill=orange!10] (hub) at (10.5,0) {\textbf{WebSocket hub}\\(PHP, port 8090)};
+		\node[box, fill=green!8] (db) at (5,-3) {\textbf{SQLite database}};
+		\node[box, fill=orange!10] (web) at (10.5,-3) {\textbf{Web application}\\(PHP, port 8080)};
+		\node[ext] (browser) at (10.5,-6) {Operators'\\browsers};
+		\node[ext] (smtp) at (0,-3) {SMTP mail\\server};
+		\draw[arr] (cams) -- node[lab]{frames} (engine);
+		\draw[arr] ([yshift=3mm]engine.east) -- node[lab, above=1pt]{frames, events} ([yshift=3mm]hub.west);
+		\draw[arr] ([yshift=-3mm]hub.west) -- node[lab, below=1pt]{follow commands} ([yshift=-3mm]engine.east);
+		\draw[arr] (engine) -- node[lab]{read / write} (db);
+		\draw[arr] (web) -- node[lab]{read / write} (db);
+		\draw[arr] (engine) -- node[lab]{journey video} (smtp);
+		\draw[arr] (browser) -- node[lab]{HTTP: pages, API, media} (web);
+		\draw[arr] (hub.east) -- ++(0.8,0) |- node[lab, pos=0.25]{live video} (browser.east);
+	\end{tikzpicture}
+	\caption{The run-time processes and how they communicate.}
+	\label{fig:runtime}
+\end{figure}
+
+\section{Processing Pipeline}
+
+Inside the engine, each camera has its own reader thread that decodes video at the
+camera's real frame rate. A scheduler picks which cameras to analyse in each
+cycle: the camera on screen and any camera that currently sees the followed
+vehicle are analysed every cycle, cameras with no motion are skipped, and the rest
+take turns. Figure~\ref{fig:pipeline} shows what happens to one analysed frame.
+
+\begin{figure}[!htbp]
+	\centering
+	\begin{tikzpicture}[
+		every node/.append style={execute at begin node=\setstretch{1}},
+		st/.style={draw, rounded corners, fill=blue!6, align=center, text width=3.3cm, minimum height=1.0cm, font=\small},
+		arr/.style={-{Stealth[length=2.3mm]}, thick}]
+		\node[st] (a) at (0,0) {Camera reader\\(960-px stream)};
+		\node[st] (b) at (4.2,0) {Motion gate};
+		\node[st] (c) at (8.4,0) {YOLOv8n detector\\+ scene-aware NMS};
+		\node[st] (d) at (8.4,-2.0) {DeepSORT tracker\\(one per camera)};
+		\node[st] (e) at (4.2,-2.0) {IoU re-linking,\\duplicate removal};
+		\node[st] (f) at (0,-2.0) {ReID worker\\(ResNet50-IBN)};
+		\node[st] (g) at (0,-4.0) {Matcher: gallery,\\overlap and route rules};
+		\node[st] (h) at (4.2,-4.0) {Vehicle records\\and sightings};
+		\node[st] (i) at (8.4,-4.0) {Switching agent\\(followed vehicle)};
+		\node[st] (j) at (8.4,-6.0) {Overlay streamer\\$\rightarrow$ WebSocket hub};
+		\node[st] (k) at (4.2,-6.0) {Journey worker:\\FFmpeg + SMTP};
+		\draw[arr] (a) -- (b); \draw[arr] (b) -- (c); \draw[arr] (c) -- (d);
+		\draw[arr] (d) -- (e); \draw[arr] (e) -- (f); \draw[arr] (f) -- (g);
+		\draw[arr] (g) -- (h); \draw[arr] (h) -- (i); \draw[arr] (i) -- (j);
+		\draw[arr, dashed] (h) -- node[right, font=\scriptsize]{on request} (k);
+	\end{tikzpicture}
+	\caption{Processing of one analysed frame inside the AI engine.}
+	\label{fig:pipeline}
+\end{figure}
+
+The steps are described in detail in the following chapters, but the main ideas
+are these. The detector and the tracker run on every analysed frame of every
+analysed camera. ReID, the most expensive model, does not: crops are queued to a
+separate worker thread with priorities, so a moving vehicle that has no ID yet is
+always embedded first and parked cars get only a few samples. The matcher turns
+features, places and times into global IDs. The live video is streamed separately
+from the AI and is shown 2.5~seconds behind real time, so that every displayed
+frame lies between two AI results and the boxes can be placed exactly.
+
+\section{Component Interaction Model}
+
+Figure~\ref{fig:component} shows the components and the interfaces between them.
+Each component maps to one Python module or PHP file, which is what NFR-M-01 asks
+for: the detector, tracker, ReID model, switching engine, stitcher and email
+service can each be replaced without touching the others.
+
+\begin{figure}[!htbp]
+	\centering
+	\includegraphics[width=\textwidth]{ThesisFigs/component}
+	\caption{Component diagram.}
+	\label{fig:component}
+\end{figure}
+
+\section{Class Design}
+
+The class diagram in Figure~\ref{fig:class} shows the main classes of the engine
+and the dashboard. \texttt{CameraStream} produces \texttt{FramePacket}s (the
+frame, its video offset and timestamp, and the motion mask).
+\texttt{VehicleDetector} turns a frame into \texttt{Detection}s and
+\texttt{CameraTracker} keeps the DeepSORT tracks of one camera.
+\texttt{FeatureExtractor} computes the ReID embeddings, and
+\texttt{CrossCameraMatcher} compares them with the stored gallery and applies the
+overlap and route rules to give global IDs. \texttt{VehicleLive} collects
+everything known about one global vehicle. \texttt{CameraSwitchingEngine} and
+\texttt{OverlapDetection} decide the active camera. The \texttt{JourneyWorker}
+thread takes video requests from the \texttt{Database} and uses the
+\texttt{VideoStitcher} and the \texttt{EmailService}. \texttt{Dashboard} is the
+browser-side controller.
+
+\begin{figure}[!htbp]
+	\centering
+	\includegraphics[angle=90, height=0.88\textheight]{ThesisFigs/class}
+	\caption{Class diagram (rotated to fit the page).}
+	\label{fig:class}
+\end{figure}
+
+\section{Database Schema Design}
+
+The entity--relationship model is shown in Figure~\ref{fig:er}. A \emph{camera}
+records many \emph{sightings}, where one sighting is one visit of one vehicle to
+one camera: its start and end time, its position in the video file and the
+vehicle's boxes along the way. Sightings are also the clip index for journey
+videos. A \emph{vehicle} (one global ID) has many sightings, feature
+embeddings, switch events and video requests. When two IDs later turn out to be
+the same car, the younger vehicle row keeps a \texttt{merged\_into} link to the
+older one, so that nothing that referred to it is lost.
+
+\begin{figure}[!htbp]
+	\centering
+	\includegraphics[width=0.85\textwidth]{ThesisFigs/er}
+	\caption{Entity--relationship diagram.}
+	\label{fig:er}
+\end{figure}
+
+\begin{table}[!htbp]
+	\centering
+	\small
+	\caption{Database tables (\texttt{schema.sql}).}
+	\label{tab:tables}
+	\begin{tabular}{|l|p{10.4cm}|}
+		\hline
+		\textbf{Table} & \textbf{Contents}\\ \hline
+		\texttt{users} & Operator accounts with a password hash and a role.\\ \hline
+		\texttt{ws\_tokens} & Short-lived tokens that let a signed-in browser connect to the WebSocket hub.\\ \hline
+		\texttt{cameras} & Camera ID, name, source, resolution, frame rate, resolution weight and status.\\ \hline
+		\texttt{vehicles} & Global ID (VH-\ldots), type, colour, moving/parked, first and last seen, thumbnail, \texttt{merged\_into}.\\ \hline
+		\texttt{embeddings} & 2048-value ReID feature vectors per vehicle and camera (the feature database of FR-RI-04).\\ \hline
+		\texttt{sightings} & One row per vehicle visit to a camera: times, video offsets, media file and boxes.\\ \hline
+		\texttt{switch\_events} & Automatic camera switches of followed vehicles, with the reason.\\ \hline
+		\texttt{jobs} & Journey video requests: vehicle, recipient, status, message and output file.\\ \hline
+		\texttt{logs} & The plain-English event log shown in the dashboard.\\ \hline
+	\end{tabular}
+\end{table}
+
+By the end of testing, the database of our development machine held about
+28,500 vehicle IDs, 166,000 sightings and 94,000 stored embeddings. Most of these
+come from replaying the same recordings many times while tuning, and they show that
+SQLite copes comfortably with this volume.
+
+\section{Interface Design}
+
+\subsection{REST API}
+
+The dashboard loads data that does not change every second through a small JSON
+API. Every endpoint requires a signed-in user (NFR-S-02).
+
+\begin{table}[!htbp]
+	\centering
+	\small
+	\caption{REST API endpoints of the web application.}
+	\label{tab:api}
+	\begin{tabular}{|l|p{9.6cm}|}
+		\hline
+		\textbf{Endpoint} & \textbf{Purpose}\\ \hline
+		\texttt{GET api/cameras.php} & Camera list with resolution, frame rate and status.\\ \hline
+		\texttt{GET api/vehicles.php} & Vehicle history, filtered by text or camera.\\ \hline
+		\texttt{GET api/vehicle.php} & One vehicle: attributes, sightings, switches, requests.\\ \hline
+		\texttt{GET api/journey\_steps.php} & The vehicle's camera visits in time order, with clips and boxes for replay.\\ \hline
+		\texttt{GET api/features.php} & What the ReID model extracted: embedding, samples, most similar vehicles.\\ \hline
+		\texttt{POST api/journey.php} & Queue a journey video request (FR-UI-04); \texttt{GET} returns its status.\\ \hline
+		\texttt{GET api/jobs.php} & The latest video requests with download links.\\ \hline
+		\texttt{GET api/logs.php} & The latest log messages.\\ \hline
+		\texttt{GET api/session.php} & The signed-in user and the WebSocket address.\\ \hline
+		\texttt{media.php} & Streams thumbnails, clips and journey videos to signed-in users only.\\ \hline
+	\end{tabular}
+\end{table}
+
+\subsection{WebSocket Messages}
+
+The hub follows RFC~6455 \cite{rfc6455}. The engine connects with a secret token,
+and browsers connect with a short-lived token issued to a signed-in user. Video
+frames travel as binary messages (a small JSON header with the camera, time and
+boxes, followed by the JPEG image); if a browser is too slow, its video frames are
+dropped but its events are always delivered. The JSON events are listed in
+Table~\ref{tab:ws}.
+
+\begin{table}[!htbp]
+	\centering
+	\small
+	\caption{Events sent from the engine to the browsers.}
+	\label{tab:ws}
+	\begin{tabular}{|l|p{10.6cm}|}
+		\hline
+		\textbf{Event} & \textbf{Meaning}\\ \hline
+		\texttt{cameras} & Camera list and status (online, waiting, offline).\\ \hline
+		\texttt{stats} & Per-camera analysis rate and vehicle count, model timings, counters.\\ \hline
+		\texttt{vehicles} & Live vehicles with type, colour, cameras and boxes.\\ \hline
+		\texttt{switch} & The followed vehicle's camera changed, with the reason.\\ \hline
+		\texttt{handoff} & The followed vehicle left every camera; where it is expected next.\\ \hline
+		\texttt{merge} & Two IDs turned out to be one vehicle.\\ \hline
+		\texttt{focus} & Which vehicle is being followed.\\ \hline
+		\texttt{job} & Progress of a journey video request.\\ \hline
+		\texttt{log}, \texttt{engine} & Log lines and engine state.\\ \hline
+	\end{tabular}
+\end{table}
+
+\section{Configuration Design}
+
+Following NFR-M-02, every parameter is in one file, \texttt{config.yaml}, read by
+both the engine and the web application: camera discovery and per-camera
+overrides, the shared clock, the detector model and thresholds, tracker settings,
+ReID model and thresholds, the overlap pairs and the route, the switching
+parameters, stitching and email settings, and the ports. Secrets such as the SMTP
+password and the engine's WebSocket token are kept in a separate \texttt{.env} file
+that is not part of the code (NFR-S-01). Cameras are found by file name
+(\texttt{camera\_c21.mp4} is camera C21), so adding one needs no code change.

@@ -1,0 +1,742 @@
+\documentclass[aspectratio=169]{beamer}
+
+% Theme and Color Scheme
+\usetheme{Madrid}
+\usecolortheme{seahorse}
+
+% Custom Colors
+\definecolor{primaryblue}{RGB}{0,102,204}
+\definecolor{secondaryblue}{RGB}{51,153,255}
+\definecolor{darkgray}{RGB}{51,51,51}
+\definecolor{lightgray}{RGB}{245,245,245}
+\definecolor{accentorange}{RGB}{255,102,0}
+\definecolor{checkgreen}{RGB}{0,153,51}
+\definecolor{crossgray}{RGB}{180,180,180}
+
+\setbeamercolor{structure}{fg=primaryblue}
+\setbeamercolor{palette primary}{bg=primaryblue,fg=white}
+\setbeamercolor{palette secondary}{bg=secondaryblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=darkgray,fg=white}
+\setbeamercolor{frametitle}{bg=primaryblue,fg=white}
+\setbeamercolor{title}{bg=primaryblue,fg=white}
+\setbeamercolor{item}{fg=primaryblue}
+\setbeamercolor{block title}{bg=primaryblue,fg=white}
+\setbeamercolor{block body}{bg=lightgray,fg=darkgray}
+
+% Packages
+\usepackage[utf8]{inputenc}
+\usepackage{graphicx}
+\usepackage{tikz}
+\usepackage{hyperref}
+\usepackage{multicol}
+\usepackage{colortbl}
+\usepackage{array}
+\usepackage{booktabs}
+\usepackage{makecell}
+\usetikzlibrary{shapes,arrows,positioning,shadows}
+
+% Custom Commands for icons using TikZ
+\newcommand{\checkicon}{\tikz[baseline=-0.5ex]\node[draw,circle,fill=accentorange,text=white,inner sep=1pt,scale=0.6]{✓};}
+\newcommand{\bulleticon}{\tikz[baseline=-0.5ex]\node[draw,circle,fill=primaryblue,inner sep=2pt,scale=0.5]{};}
+\newcommand{\arrowicon}{\tikz[baseline=-0.5ex]\draw[->,thick,accentorange] (0,0) -- (0.3,0);}
+
+% Checkmark and cross for comparison table
+\newcommand{\cmark}{\textcolor{checkgreen}{\textbf{\checkmark}}}
+\newcommand{\xmark}{\textcolor{crossgray}{--}}
+
+% Add logo to all frames
+\logo{}
+\addtobeamertemplate{background}{}{
+  \begin{tikzpicture}[overlay, remember picture]
+    \node[anchor=south east, xshift=-0.2cm, yshift=0.3cm]
+      at (current page.south east) {
+        \includegraphics[height=1.8cm]{university_logo.png}
+      };
+  \end{tikzpicture}
+}
+
+% Remove navigation symbols
+\setbeamertemplate{navigation symbols}{}
+
+% Custom footer
+\setbeamertemplate{footline}{
+  \leavevmode%
+  \hbox{%
+  \begin{beamercolorbox}[wd=.5\paperwidth,ht=2.5ex,dp=1ex,center]{title in head/foot}%
+    \usebeamerfont{title in head/foot}\insertshorttitle
+  \end{beamercolorbox}%
+  \begin{beamercolorbox}[wd=.5\paperwidth,ht=2.5ex,dp=1ex,right]{date in head/foot}%
+    \usebeamerfont{date in head/foot}\insertshortdate{}\hspace*{2em}
+    \insertframenumber{} / \inserttotalframenumber\hspace*{2ex}
+  \end{beamercolorbox}}%
+  \vskip0pt%
+}
+
+% Title Information
+\title[Agent-based Vision Mixer for Video Broadcasts]{Agent-based Vision Mixer for Video Broadcasts}
+\subtitle{Final Year Project - Mid Presentation}
+\author[Sami Ullah \& Khushal Das]{Sami Ullah (22P-9323) \\ Khushal Das (22P-9341)}
+\institute{Supervisor: Dr. Omar Osman Khan}
+\date{\today}
+
+\begin{document}
+
+% Title Slide
+{
+\setbeamertemplate{footline}{}
+\begin{frame}
+  \titlepage
+  \begin{center}
+    \begin{tikzpicture}[overlay, remember picture]
+      \node[anchor=south, yshift=0.3cm] at (current page.south) {
+        \textcolor{primaryblue}{\rule{0.8\paperwidth}{2pt}}
+      };
+    \end{tikzpicture}
+  \end{center}
+\end{frame}
+}
+
+%------------------ Introduction ------------------%
+\section{Introduction}
+
+\begin{frame}{Introduction}
+\begin{itemize}
+\item Tracks vehicles across multiple cameras
+\item Use Models for detection and re-identification
+\item Automatically switches best camera view
+\item Generates summarized video of vehicle journey
+\item Sends video via email
+\end{itemize}
+\end{frame}
+
+
+%------------------ Class Diagram ------------------%
+\section{Class Diagram}
+
+\begin{frame}{Class Diagram}
+\centering
+\includegraphics[width=\linewidth, height=0.82\textheight,keepaspectratio]{class.png}
+\end{frame}
+
+
+%------------------ Use Case Diagram ------------------%
+\section{Use Case Diagram}
+
+\begin{frame}{Use Case Diagram}
+\centering
+\includegraphics[width=0.8\linewidth,height=0.89\textheight,keepaspectratio]{UsecaseDiagram.png}
+\end{frame}
+
+%------------------ Swimlane Diagram ------------------%
+\section{Swimlane Diagram}
+
+\begin{frame}{Swimlane Diagram}
+\centering
+\includegraphics[width=0.9\linewidth, height=0.89\textheight,keepaspectratio]{swimlaneDiagram.png}
+\end{frame}
+
+%------------------ Sequence Diagram ------------------%
+\section{Sequence Diagram}
+
+\begin{frame}{Sequence Diagram}
+\centering
+\includegraphics[width=\linewidth, height=0.9\textheight,keepaspectratio]{sequence.png}
+\end{frame}
+
+%------------------ Component Diagram ------------------%
+\section{Component Diagram}
+
+\begin{frame}{Component Diagram}
+\centering
+\includegraphics[width=0.7\linewidth, height=1.2\textheight,keepaspectratio]{componentDiagramFinal.png}
+\end{frame}
+
+%------------------ ER Diagram ------------------%
+\section{ER Diagram}
+
+\begin{frame}{ER Diagram}
+\centering
+\includegraphics[width=0.7\linewidth,height=1.2\textheight,keepaspectratio]{ER.png}
+\end{frame}
+
+
+
+
+
+%==================== TEST CASES ====================%
+\section{Testing}
+
+%------------------ Test Case first Slide ------------------%
+\begin{frame}{Test Cases}
+
+\footnotesize
+
+\textbf{Module 1: Vehicle Detection}
+
+\vspace{0.5em}
+
+\begin{tabular}{|p{3.5cm}|p{7.5cm}|}
+\hline
+\textbf{Field} & \textbf{Description} \\
+\hline
+Test Case ID & TC-VD-01 \\
+\hline
+Test Case Name & Detect Vehicle in Clear Frame \\
+\hline
+Module & Vehicle Detection \\
+\hline
+Objective & Verify that the model correctly detects a vehicle in a clear, unobstructed frame. \\
+\hline
+Preconditions & Model is loaded with COCO weights. Camera C1 is active and streaming. \\
+\hline
+Test Input & High-resolution frame containing a single car in daylight conditions. \\
+\hline
+Test Steps &
+1. Start vehicle detection module. \newline
+2. Input frame from Camera C1. \newline
+3. Retrieve detections. \newline
+4. Verify class label and confidence score. \\
+\hline
+Expected Result & Detection with class = car and confidence ≥ 0.80. Bounding box displayed. \\
+\hline
+Actual Result & To be filled after execution \\
+\hline
+Pass / Fail & To be filled after execution \\
+\hline
+\end{tabular}
+
+\end{frame}
+
+
+%----second slide----%
+\begin{frame}{Test Cases}
+
+\scriptsize
+\textbf{Module 1: Vehicle Detection}
+
+\vspace{0.5em}
+
+\begin{tabular}{|p{3.5cm}|p{7.5cm}|}
+\hline
+\textbf{Field} & \textbf{Description} \\
+\hline
+Test Case ID & TC-VD-02 \\
+\hline
+Test Case Name & No Detection on Empty Frame \\
+\hline
+Module & Vehicle Detection \\
+\hline
+Objective & Verify that the system returns zero detections when no vehicle is present. \\
+\hline
+Preconditions & Model is loaded. Camera feed is active. \\
+\hline
+Test Input & Frame showing empty road with no vehicles. \\
+\hline
+Test Steps &
+1. Feed empty frame to detection module. \newline
+2. Retrieve detection list. \newline
+3. Check number of detections. \\
+\hline
+Expected Result & Detection list is empty. No bounding boxes. System waits for next frame. \\
+\hline
+Actual Result & To be filled after execution \\
+\hline
+Pass / Fail & To be filled after execution \\
+\hline
+\end{tabular}
+
+\end{frame}
+
+%-----------------third slide-----------------%
+\begin{frame}{Test Cases}
+
+\scriptsize
+\textbf{Module 2: Camera Switching Engine}
+
+\vspace{0.5em}
+
+\begin{tabular}{|p{3.5cm}|p{7.5cm}|}
+\hline
+\textbf{Field} & \textbf{Description} \\
+\hline
+Test Case ID & TC-CS-01 \\
+\hline
+Test Case Name & Switch to Higher Resolution Camera \\
+\hline
+Module & Camera Switching Engine \\
+\hline
+Objective & Verify system switches to camera with higher resolution score. \\
+\hline
+Preconditions & Cameras C1 and C2 active. C2 has higher resolution. Same vehicle detected in both. \\
+\hline
+Test Input & Vehicle in C1 (0.55) and C2 (0.82). \\
+\hline
+Test Steps &
+1. Provide scores to switching engine. \newline
+2. Call selectBestCamera(). \newline
+3. Observe selected camera. \\
+\hline
+Expected Result & Camera C2 selected (higher score, above threshold). \\
+\hline
+Actual Result & To be filled after execution \\
+\hline
+Pass / Fail & To be filled after execution \\
+\hline
+\end{tabular}
+
+\end{frame}
+
+%------------------ fourth slide ------------------%
+\begin{frame}{Test Cases}
+
+\scriptsize
+\textbf{Module 2: Camera Switching Engine}
+
+\vspace{0.5em}
+
+\begin{tabular}{|p{3.5cm}|p{7.5cm}|}
+\hline
+\textbf{Field} & \textbf{Description} \\
+\hline
+Test Case ID & TC-CS-04 \\
+\hline
+Test Case Name & Handle Overlap Zone Between Cameras \\
+\hline
+Module & Camera Switching Engine \\
+\hline
+Objective & Ensure best camera is selected in overlap and duplicate feed is avoided. \\
+\hline
+Preconditions & C1 and C2 detect same vehicle. Overlap detection enabled. \\
+\hline
+Test Input & C1 bbox = 2400 px$^2$, C2 bbox = 5100 px$^2$. \\
+\hline
+Test Steps &
+1. Trigger handleOverlapZone(). \newline
+2. Compare bbox area and resolution. \newline
+3. Verify active feed and duplication. \\
+\hline
+Expected Result & C2 selected (larger bbox). Single feed shown. No duplicate entry. \\
+\hline
+Actual Result & To be filled after execution \\
+\hline
+Pass / Fail & To be filled after execution \\
+\hline
+\end{tabular}
+
+\end{frame}
+
+%------------------ fifth slide ------------------%
+\begin{frame}{Test Cases}
+
+\scriptsize
+\textbf{Module 3: Re-Identification / Cross-Camera Matching}
+
+\vspace{0.5em}
+
+\begin{tabular}{|p{3.5cm}|p{7.5cm}|}
+\hline
+\textbf{Field} & \textbf{Description} \\
+\hline
+Test Case ID & TC-RI-01 \\
+\hline
+Test Case Name & Assign Global ID to New Vehicle \\
+\hline
+Module & ReID / Cross-Camera Matching \\
+\hline
+Objective & Verify new global ID is assigned when no match exists. \\
+\hline
+Preconditions & Feature database empty. ResNet-IBN model loaded. \\
+\hline
+Test Input & Cropped vehicle image from Camera C1 (first appearance). \\
+\hline
+Test Steps &
+1. Extract feature embedding. \newline
+2. Call matchAcrossCameras(). \newline
+3. Verify new global ID creation. \\
+\hline
+Expected Result & New ID (e.g., VH-001) created and stored with embedding. \\
+\hline
+Actual Result & To be filled after execution \\
+\hline
+Pass / Fail & To be filled after execution \\
+\hline
+\end{tabular}
+
+\end{frame}
+
+%------------------six slide ------------------%
+\begin{frame}{Test Cases}
+
+\scriptsize
+\textbf{Module 3: Re-Identification / Cross-Camera Matching}
+
+\vspace{0.5em}
+
+\begin{tabular}{|p{3.5cm}|p{7.5cm}|}
+\hline
+\textbf{Field} & \textbf{Description} \\
+\hline
+Test Case ID & TC-RI-03 \\
+\hline
+Test Case Name & Reject Match for Different Vehicle \\
+\hline
+Module & ReID / Cross-Camera Matching \\
+\hline
+Objective & Ensure different vehicles are not assigned same ID. \\
+\hline
+Preconditions & VH-001 exists (red sedan). New blue truck appears. \\
+\hline
+Test Input & Cropped image of blue truck (Camera C2). \\
+\hline
+Test Steps &
+1. Extract embedding. \newline
+2. Compute cosine similarity. \newline
+3. Check ID assignment. \\
+\hline
+Expected Result & Similarity $<$ 0.75. New ID (VH-002) assigned. \\
+\hline
+Actual Result & To be filled after execution \\
+\hline
+Pass / Fail & To be filled after execution \\
+\hline
+\end{tabular}
+
+\end{frame}
+
+%------------------ seventh slide ------------------%
+\begin{frame}{Test Cases}
+
+\scriptsize
+\textbf{Module 4: Video Stitching and Email Delivery}
+
+\vspace{0.5em}
+
+\begin{tabular}{|p{3.5cm}|p{7.5cm}|}
+\hline
+\textbf{Field} & \textbf{Description} \\
+\hline
+Test Case ID & TC-VE-01 \\
+\hline
+Test Case Name & Stitch Clips in Chronological Order \\
+\hline
+Module & Video Stitching and Email Delivery \\
+\hline
+Objective & Verify clips are combined in correct time order. \\
+\hline
+Preconditions & Clips from C1, C2, C3 stored. FFmpeg installed. \\
+\hline
+Test Input & Clip A (0--15s), Clip B (14--28s), Clip C (27--40s). \\
+\hline
+Test Steps &
+1. Add clips randomly. \newline
+2. Call stitch(). \newline
+3. Verify output order. \\
+\hline
+Expected Result & Output follows A $\rightarrow$ B $\rightarrow$ C. Duration $\approx$ 40s. No errors. \\
+\hline
+Actual Result & To be filled after execution \\
+\hline
+Pass / Fail & To be filled after execution \\
+\hline
+\end{tabular}
+
+\end{frame}
+
+%------------------ eighth slide ------------------%
+\begin{frame}{Test Cases}
+
+\scriptsize
+\textbf{Module 4: Video Stitching and Email Delivery}
+
+\vspace{0.5em}
+
+\begin{tabular}{|p{3.5cm}|p{7.5cm}|}
+\hline
+\textbf{Field} & \textbf{Description} \\
+\hline
+Test Case ID & TC-VE-02 \\
+\hline
+Test Case Name & Deduplicate Overlapping Clip Segments \\
+\hline
+Module & Video Stitching and Email Delivery \\
+\hline
+Objective & Ensure overlapping clips keep only higher-quality segment. \\
+\hline
+Preconditions & C1 and C2 overlap. C2 has higher resolution. \\
+\hline
+Test Input & C1 (720p), C2 (1080p) same time window. \\
+\hline
+Test Steps &
+1. Add both clips. \newline
+2. Call deduplicateOverlaps(). \newline
+3. Stitch and verify output. \\
+\hline
+Expected Result & Only C2 clip retained. No duplicate time segments. \\
+\hline
+Actual Result & To be filled after execution \\
+\hline
+Pass / Fail & To be filled after execution \\
+\hline
+\end{tabular}
+
+\end{frame}
+
+%==================== LITERATURE REVIEW ====================%
+\section{Literature Review}
+
+%------------------ Paper Summaries Slide 1 ------------------%
+\begin{frame}{Literature Review - Paper Summaries (1/3)}
+
+\scriptsize
+
+\begin{block}{[1] Robust Deep Networks MO-MCT - \textit{Multimedia Tools \& Applications (2023)}}
+4-step deep learning pipeline: Mask R-CNN detection + Deep SORT tracking + ResNet-152 Re-ID with aggregation loss across 46 cameras. IDF1 = 0.8289 on AI City Challenge Track 3. Reuses ROI features to reduce training time.
+\end{block}
+
+\vspace{0.3em}
+
+\begin{block}{[2]Dynamic Global Tracker (DGT) - \textit{Scientific Reports (2026)}}
+Online MCMT framework integrating cross-camera association directly into tracking. Hybrid Fusion Module (HFM) handles resolution disparity between cameras. Stable Trajectory Manager (STM) removes static/occluded noise. Achieves 90 FPS.
+\end{block}
+
+\vspace{0.3em}
+
+
+
+\end{frame}
+
+%------------------ Paper Summaries Slide 2 ------------------%
+\begin{frame}{Literature Review - Paper Summaries (2/3)}
+
+\scriptsize
+\begin{block}{[3] - Multi-Camera Vehicle Tracking - \textit{CVPR Workshop (2022)}}
+2nd-place system at AI City Challenge 2022 (IDF1 = 0.8437). YOLOv5x6 detection + ResNet-IBN Re-ID + multi-level 4-round association + zone-based tracklet merging + spatial-temporal multi-camera matching with U-turn handling.
+\end{block}
+
+\begin{block}{[4] Multicamera Video Stitching Surveillance - \textit{VAWKUM Trans.} (2019) }
+Combines multiple CCTV feeds into a single panoramic view. Pipeline: ORB feature identification $\rightarrow$ RANSAC matching $\rightarrow$ multi-band blending. SURF recommended for best performance. Temporal synchronization ensures frame-level alignment between streams.
+\end{block}
+\end{frame}
+%------------------ Paper Summaries Slide 3 ------------------%
+\begin{frame}{Literature Review - Paper Summaries (3/3)}
+
+\begin{block}{[5] SAE-MCVT Edge Computing Framework - \textit{arXiv:2511.13904} (2025) }
+First scalable real-time MCVT on edge hardware (NVIDIA Jetson). YOLO + ByteTrack + ResNet-50 features on edge nodes; metadata aggregated at central server. Self-supervised KDE-based camera link model --- no manual zone annotation required.
+\end{block}
+
+\vspace{0.1em}
+
+\begin{block}{[6] City-Scale MCVT Camera Link Model - \textit{ResearchGate} (2025)}
+Improved self-supervised camera link model: clusters trajectory entry/exit positions and computes KDE-based transition time distributions automatically. Spatial-temporal constraints filter tracklet candidates before appearance matching - reduces false associations significantly.
+\end{block}
+\vspace{0.3em}
+
+\end{frame}
+
+%------------------ Comparison Table ------------------%
+\begin{frame}{Literature Review - Feature Comparison}
+
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.3}
+
+\begin{center}
+\begin{tabular}{|>{\raggedright\arraybackslash}p{2.8cm}|>{\centering\arraybackslash}p{1.2cm}|>{\centering\arraybackslash}p{1.1cm}|>{\centering\arraybackslash}p{1.3cm}|>{\centering\arraybackslash}p{1.2cm}|>{\centering\arraybackslash}p{1.2cm}|>{\centering\arraybackslash}p{1.1cm}|}
+\hline
+\rowcolor{primaryblue}
+\textcolor{white}{\textbf{Reference}} &
+\textcolor{white}{\textbf{\makecell{Vehicle\\Detection}}} &
+\textcolor{white}{\textbf{\makecell{Re-ID}}} &
+\textcolor{white}{\textbf{\makecell{Camera\\Switching}}} &
+\textcolor{white}{\textbf{\makecell{Video\\Stitching}}} &
+\textcolor{white}{\textbf{\makecell{Real-Time\\Tracking}}} &
+\textcolor{white}{\textbf{\makecell{Auto\\Email}}} \\
+\hline
+[1] Robust Deep Networks MO-MCT  \& Applications   & \cmark & \cmark & \xmark & \xmark & \xmark  & \xmark \\
+\hline
+[2] Dynamic Global Tracker (DGT) & \cmark & \cmark & \xmark & \xmark & \cmark & \xmark \\
+\hline
+[3] Multi-Camera Vehicle Tracking      & \cmark & \cmark & \xmark & \xmark & \xmark & \xmark \\
+\hline
+[4] Multicamera Video Stitching Surveillance      & \xmark & \xmark & \xmark & \cmark & \xmark & \xmark \\
+\hline
+[5] SAE-MCVT Edge Computing Framework     & \cmark & \cmark & \xmark & \xmark & \cmark &  \xmark \\
+\hline
+[6] City-Scale MCVT Camera Link Model    & \cmark & \cmark & \xmark & \xmark & \xmark & \xmark \\
+\hline
+\rowcolor{accentorange!25}
+\textbf{Our FYP}    & \cmark & \cmark & \cmark & \cmark & \cmark & \cmark \\
+\hline
+\end{tabular}
+\end{center}
+
+\vspace{0.4em}
+\begin{center}
+\textcolor{checkgreen}{\checkmark} = Feature present \quad
+\textcolor{crossgray}{--} = Not addressed \quad
+\colorbox{accentorange!25}{\phantom{XX}} = Our FYP (highlighted)
+\end{center}
+
+\end{frame}
+
+%------------------ Overall Conclusions ------------------%
+\begin{frame}{Literature Review - Overall Conclusions  (1/2)}
+
+\scriptsize
+
+\begin{columns}[T]
+
+\begin{column}{0.48\textwidth}
+
+\begin{block}{\small Detection is Solved}
+All 5 tracking papers use YOLO or Mask R-CNN. YOLOv8 is the current state-of-the-art baseline - we adopt this directly with COCO class filtering.
+\end{block}
+
+\vspace{0.3em}
+
+\begin{block}{\small Re-ID is the Core Challenge}
+ResNet-IBN with cosine similarity is the dominant approach for cross-camera matching - confirmed consistently across 4 of the 6 reviewed papers.
+\end{block}
+
+\vspace{0.3em}
+
+\begin{block}{\small Camera Switching = Our Novelty}
+\textbf{No reviewed paper} implements quality-based camera switching with hysteresis and overlap zone handling. This is our FYP's unique contribution.
+\end{block}
+
+\end{column}
+\end{columns}
+\end{frame}
+%------------------ Overall Conclusions ------------------%
+\begin{frame}{Literature Review - Overall Conclusions  (2/2)}
+
+\scriptsize
+
+\begin{columns}[T]
+
+\begin{column}{0.48\textwidth}
+
+\begin{block}{\small Video Stitching is Understudied}
+Only Ali et al.\ (2019) addresses multi-camera video stitching. Our automatic clip assembly with timestamp deduplication fills a clear research gap.
+\end{block}
+
+\vspace{0.3em}
+
+\begin{block}{\small Real-Time is Achievable}
+DGT (90 FPS) and SAE-MCVT (IDF1 = 61.2 at 15 FPS on 2K streams) confirm that real-time MCMT is feasible --- supporting our system's viability.
+\end{block}
+
+\vspace{0.3em}
+
+\begin{block}{\small Email Delivery is Unexplored}
+\textbf{No existing system} automates compiled journey video delivery via email. Our output module is entirely novel across all reviewed literature.
+\end{block}
+
+\end{column}
+\end{columns}
+
+\end{frame}
+%==================== PROTOTYPE ====================%
+\section{Prototype}
+
+\begin{frame}{Prototype}
+\centering
+\includegraphics[width=\linewidth, height=0.88\textheight, keepaspectratio]{prototype.png}
+\end{frame}
+
+
+%==================== DATASET ====================%
+\section{Dataset}
+
+%------------------ Dataset Videos ------------------%
+\begin{frame}{Dataset -- Videos}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \includegraphics[width=\linewidth, height=0.72\textheight, keepaspectratio]{dataset_video1.png}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \includegraphics[width=\linewidth, height=0.72\textheight, keepaspectratio]{dataset_video2.png}
+  \end{column}
+\end{columns}
+\vspace{0.3em}
+\begin{center}
+  \scriptsize\textcolor{darkgray}{Multi-camera traffic footage used for training and evaluation}
+\end{center}
+\end{frame}
+
+
+%------------------ Dataset Images ------------------%
+\begin{frame}{Dataset -- Raw Images}
+\begin{columns}[T]
+  \begin{column}{0.32\textwidth}
+    \includegraphics[width=\linewidth, height=0.65\textheight, keepaspectratio]{dataset_img1.png}
+  \end{column}
+  \begin{column}{0.32\textwidth}
+    \includegraphics[width=\linewidth, height=0.65\textheight, keepaspectratio]{dataset_img2.png}
+  \end{column}
+  \begin{column}{0.32\textwidth}
+    \includegraphics[width=\linewidth, height=0.65\textheight, keepaspectratio]{dataset_img3.png}
+  \end{column}
+\end{columns}
+\vspace{0.3em}
+\begin{center}
+  \scriptsize\textcolor{darkgray}{Sample frames extracted from multi-camera video streams}
+\end{center}
+\end{frame}
+
+
+%------------------ Labeled Images ------------------%
+\begin{frame}{Dataset -- Labeled Images}
+\begin{columns}[T]
+  \begin{column}{0.32\textwidth}
+    \includegraphics[width=\linewidth, height=0.65\textheight, keepaspectratio]{labeled_img1.png}
+  \end{column}
+  \begin{column}{0.32\textwidth}
+    \includegraphics[width=\linewidth, height=0.65\textheight, keepaspectratio]{labeled_img2.png}
+  \end{column}
+  \begin{column}{0.32\textwidth}
+    \includegraphics[width=\linewidth, height=0.65\textheight, keepaspectratio]{labeled_img3.png}
+  \end{column}
+\end{columns}
+\vspace{0.3em}
+\begin{center}
+  \scriptsize\textcolor{darkgray}{Bounding box annotations applied for vehicle detection training}
+\end{center}
+\end{frame}
+
+
+%==================== CHALLENGES ====================%
+\section{Challenges}
+
+\begin{frame}{Dataset Challenges}
+
+\begin{block}{\small Volume -- Thousands of Frames Per Video}
+Each camera stream generates thousands of frames. Manually reviewing all frames to identify useful samples is infeasible at scale, requiring automated frame-selection heuristics.
+\end{block}
+
+\vspace{0.4em}
+
+\begin{block}{\small Data Cleaning -- Filtering Out Unusable Frames}
+A large portion of extracted frames contain motion blur, extreme occlusion, poor lighting, or partial vehicle crops. These must be identified and discarded before annotation to avoid degrading model quality.
+\end{block}
+
+\vspace{0.4em}
+
+\begin{block}{\small Labeling -- Time-Intensive Manual Annotation}
+After cleaning, each retained frame requires manual bounding box annotation per vehicle instance. With multiple vehicle classes and camera angles, this becomes the most time-consuming step in the pipeline, directly impacting training data quality.
+\end{block}
+
+\end{frame}
+
+
+%------------------ Thank You ------------------%
+\begin{frame}
+\centering
+\Huge \textcolor{primaryblue}{Q \& A}
+
+\vspace{1.5cm}
+
+\Large Thank You!
+\end{frame}
+
+\end{document}

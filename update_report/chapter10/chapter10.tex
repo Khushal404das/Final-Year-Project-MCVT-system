@@ -1,0 +1,228 @@
+\chapter{System Implementation\label{ch:implementation}}
+
+The previous three chapters described the core algorithms. This chapter covers the
+rest of the system: how the engine is organised, how live video reaches the
+browser, how journey videos are built and sent, the dashboard itself, security, and
+the measures that make the whole thing usable on a laptop without a GPU.
+
+\section{Technology Stack}
+
+\begin{table}[!htbp]
+	\centering
+	\small
+	\caption{Software used in the final system.}
+	\label{tab:stack}
+	\begin{tabular}{|l|l|l|}
+		\hline
+		\textbf{Layer} & \textbf{Software} & \textbf{Version}\\ \hline
+		Language (engine) & Python & 3.11.9\\ \hline
+		Deep learning & PyTorch (CPU build), torchvision & 2.15, 0.29\\ \hline
+		Detection & Ultralytics YOLOv8 & 8.4.202\\ \hline
+		Tracking & deep-sort-realtime & 1.3.2\\ \hline
+		Image processing & OpenCV, NumPy & 5.0, 2.4\\ \hline
+		Video & FFmpeg via imageio-ffmpeg & 0.8.1\\ \hline
+		Configuration & PyYAML & 6.0\\ \hline
+		Testing & pytest & 9.2\\ \hline
+		Web application, hub & PHP (no framework, no Composer packages) & 8.2\\ \hline
+		Database & SQLite & built in\\ \hline
+		Front end & HTML, CSS, JavaScript (no framework) & --\\ \hline
+	\end{tabular}
+\end{table}
+
+The source code is about 8,600 lines of Python, PHP and JavaScript, not counting the
+training scripts and the tests. Table~\ref{tab:modules} lists the main modules of
+the engine.
+
+\begin{table}[!htbp]
+	\centering
+	\small
+	\caption{Main modules of the AI engine (\texttt{engine/mcvt}).}
+	\label{tab:modules}
+	\begin{tabular}{|l|p{9.8cm}|}
+		\hline
+		\textbf{Module} & \textbf{Responsibility}\\ \hline
+		\texttt{camera.py} & Camera readers, synchronised playback, background model.\\ \hline
+		\texttt{detector.py} & YOLOv8 vehicle detector (FR-VD).\\ \hline
+		\texttt{scene\_nms.py} & Scene-aware duplicate box removal.\\ \hline
+		\texttt{tracker.py} & One DeepSORT tracker per camera (FR-TR).\\ \hline
+		\texttt{reid/} & ResNet50-IBN model and feature extractor (FR-RI-01, FR-RI-05).\\ \hline
+		\texttt{matcher.py} & Feature gallery, cosine matching, global IDs, overlap and route rules (FR-RI-02 to 04).\\ \hline
+		\texttt{route\_merge.py} & Merging duplicate IDs along the route.\\ \hline
+		\texttt{attributes.py} & Colour naming and type check.\\ \hline
+		\texttt{visibility.py} & Visibility score of a view.\\ \hline
+		\texttt{switching.py} & Camera switching agent with the DBN (FR-CS).\\ \hline
+		\texttt{pipeline.py} & Main loop, scheduling, vehicle records, live overlay streamer, shared clock.\\ \hline
+		\texttt{flow.py} & Optical-flow box tracking for the live view.\\ \hline
+		\texttt{stitcher.py}, \texttt{jobs.py} & Journey video stitching and the job worker (FR-VS).\\ \hline
+		\texttt{emailer.py} & SMTP email (FR-ED).\\ \hline
+		\texttt{db.py}, \texttt{bridge.py} & Database access and the connection to the WebSocket hub.\\ \hline
+	\end{tabular}
+\end{table}
+
+\section{The AI Engine}
+
+\subsection{Cameras and Playback}
+
+Cameras are found automatically: every video file in the data set folder becomes a
+camera, named from its file name, and RTSP cameras can be added in the configuration.
+Each camera has a reader thread that decodes video at the camera's real frame rate,
+so a recording behaves like a live camera and the AI sees the frame that would be on
+screen at that moment. With recordings, all cameras start together on the shared
+clock and restart together when the first one ends.
+
+Decoding six videos of up to 2560$\times$1440 pixels already keeps a laptop busy. A
+one-time script therefore writes a 960-pixel copy of each recording, the equivalent of
+the low-resolution ``sub-stream'' that IP cameras offer, and the AI and the live view
+use these copies. Journey videos are still cut from the full-quality originals.
+
+\subsection{Scheduling the Analysis}
+
+The engine cannot analyse every frame of every camera, so it chooses. In each cycle it
+analyses at most three cameras. The camera on the operator's screen and any camera
+that sees the followed vehicle are analysed in every cycle; the others take turns. A
+camera whose picture has not changed, measured by the size of the largest moving area
+in its background model, is analysed only every three seconds.
+
+The CPU itself is also divided. YOLOv8 gets four threads and the ReID worker one. When
+the two shared all threads, detection slowed to about 890~ms per frame because the
+two models kept interrupting each other; with the split it ran at about 133~ms, and
+about 180~ms with the fine-tuned detector while the whole system is running.
+
+\section{Live Video in the Browser}
+
+The live video is not taken from the AI. A separate streamer sends JPEG frames to the
+hub at the camera's own rate (up to 30 frames per second for the camera in the main
+view, 12 per camera on the six-camera grid and 4 for small tiles), and the boxes are
+drawn in the browser.
+
+This creates a timing problem. The AI result for a camera arrives about once per
+second, while the video shows 20 or 30 frames in that second. If every frame simply
+showed the last AI result, the boxes would trail behind the cars. The solution is to
+show the video 2.5~seconds behind real time. Every displayed frame then lies
+\emph{between} two AI results, and each vehicle's box is interpolated between its
+position in the result before and the result after; at the edges of a vehicle's track
+the box continues along its velocity for a short time. The operator sees boxes that
+stay on the cars, at the cost of a delay of two and a half seconds, which for
+surveillance review we considered acceptable. Without the delay, the boxes are moved
+between AI results by Lucas--Kanade optical flow \cite{lucas1981iterative} instead.
+
+The shared clock is drawn on each frame before it is sent, over the camera's own
+clock, as described in Section~\ref{sec:clock}.
+
+\section{Journey Video and Email}
+
+\subsection{Building the Journey}
+
+Every visit of a vehicle to a camera is stored as a sighting with its start and end
+times, its position in the video file and the vehicle's boxes. When a journey video is
+requested, the job worker:
+
+\begin{enumerate}
+	\item collects all sightings of the vehicle, following any merges (FR-VS-01);
+	\item sorts them by start time (FR-VS-02);
+	\item joins visits of the same camera that touch in time, and splits the timeline so
+	that every moment is covered by exactly one clip, the one with the highest
+	resolution and then the best view of the vehicle (FR-VS-03, NFR-R-04);
+	\item cuts each visit from the original recording with one second of padding on each
+	side, up to 90~seconds per clip, and draws the vehicle's box and ID on it;
+	\item joins the clips into one MP4 file with FFmpeg \cite{ffmpeg} (H.264,
+	1280$\times$720, 15 frames per second) (FR-VS-04).
+\end{enumerate}
+
+A clip whose file is missing or unreadable is logged and skipped, and stitching
+continues with the others (FR-VS-05). Figure~\ref{fig:stitching} shows the timeline of
+one stitched journey.
+
+\begin{figure}[!htbp]
+	\centering
+	\includegraphics[width=\textwidth]{ThesisFigs/stitching_figure}
+	\caption{A stitched journey video: one clip per moment, in time order, across C31,
+	C51, C41 and C61.}
+	\label{fig:stitching}
+\end{figure}
+
+\subsection{Email Delivery}
+
+If the operator entered an address, the finished video is emailed over SMTP with
+STARTTLS on port 587 (SSL on port 465 is also supported) as an HTML message with the
+video attached (FR-ED-01, FR-ED-02). Gmail and most providers refuse attachments
+larger than 25~MB, so a larger video is not attached and the email asks the recipient
+to download it from the dashboard instead. The result of every attempt is stored with
+the request and shown to the operator (FR-ED-03). A wrong password or a missing
+account is reported on the request and in the log without stopping anything else
+(FR-ED-04). The sending account is set up once with a small script that checks the
+login and sends a test email; the password is stored in the \texttt{.env} file and is
+read again for every email, so it can be changed without restarting the engine.
+
+\section{The Web Dashboard}
+
+The dashboard is a single page that keeps a WebSocket connection open to the hub. Its
+main parts are:
+
+\begin{itemize}
+	\item a \textbf{grid view} of all six cameras and a \textbf{focus view} of one camera,
+	both with live boxes and vehicle IDs (FR-UI-01, FR-UI-02);
+	\item a \textbf{cross-camera auto-switch} toggle, which can be turned off to choose
+	the camera by hand;
+	\item the \textbf{vehicle gallery}, with live vehicles, the full history and the
+	video requests, searchable by ID, type, colour or camera;
+	\item the \textbf{vehicle panel} of the followed vehicle: type, colour, moving or
+	parked, the cameras it is on now, its complete journey with shared-clock times, a
+	replay button and the video request;
+	\item an \textbf{extracted features} panel that shows what the ReID model sees: the
+	stored samples, how well they agree, and the most similar other vehicles;
+	\item counters for unique vehicles, vehicles in view, cross-camera
+	re-identifications and new signatures, and a plain-English \textbf{event log}.
+\end{itemize}
+
+Figures~\ref{fig:ui-grid} to \ref{fig:ui-replay} show the three main screens.
+
+\begin{figure}[!htbp]
+	\centering
+	\includegraphics[width=\textwidth]{ThesisFigs/ui_grid}
+	\caption{Grid view: all six cameras with vehicle boxes and IDs, the vehicle
+	gallery, ReID counters and the event log.}
+	\label{fig:ui-grid}
+\end{figure}
+
+\begin{figure}[!htbp]
+	\centering
+	\includegraphics[width=\textwidth]{ThesisFigs/ui_follow}
+	\caption{Following a vehicle: the switching agent has chosen C21 for VH-24883, and
+	its journey so far is listed on the right.}
+	\label{fig:ui-follow}
+\end{figure}
+
+\begin{figure}[!htbp]
+	\centering
+	\includegraphics[width=\textwidth]{ThesisFigs/ui_replay}
+	\caption{Journey replay of VH-24852 from the recordings, switching camera along its
+	path.}
+	\label{fig:ui-replay}
+\end{figure}
+
+A journey video takes three clicks from the live view: the vehicle, \emph{Request full
+video}, and \emph{Send} (NFR-U-04). Leaving the address empty builds the video for
+download only.
+
+\section{Security}
+
+Every page, API endpoint and media file requires a signed-in user (NFR-S-02,
+NFR-S-03). Passwords are stored as hashes, and forms that change data carry a token
+against cross-site request forgery. A browser can join the WebSocket hub only with a
+short-lived token issued to a signed-in user, and the engine connects with a separate
+secret token. Recordings, thumbnails and journey videos live outside the web root and
+are served only through a script that checks the login. The SMTP password and the
+engine token are kept in \texttt{.env}, not in the code or in \texttt{config.yaml}
+(NFR-S-01), and nothing leaves the machine except the emails an operator sends
+(NFR-S-04).
+
+\section{Deployment}
+
+The system needs Python 3.9 or later with the packages in \texttt{requirements.txt},
+PHP 8 with the SQLite extension, and FFmpeg, which the \texttt{imageio-ffmpeg} package
+provides. After installing the packages, creating an operator account and preparing
+the analysis streams, a single script, \texttt{start.bat}, starts the three processes:
+the WebSocket hub on port 8090, the web server on port 8080 and the AI engine. The
+operator then opens the dashboard in a browser. Appendix~\ref{app:manual} gives the
+steps in detail.

@@ -1,0 +1,136 @@
+\chapter{User Manual\label{app:manual}}
+
+This appendix explains how to install, start and use the system.
+
+\section{System Requirements}
+
+\begin{itemize}
+	\item Windows 10/11 or Ubuntu 20.04 or later, 8~GB of RAM or more; an NVIDIA GPU
+	with CUDA is optional and makes the system faster.
+	\item Python 3.9 or later.
+	\item PHP 8 with the \texttt{pdo\_sqlite} extension.
+	\item FFmpeg (installed automatically with the \texttt{imageio-ffmpeg} package).
+	\item A modern web browser (Chrome, Edge or Firefox).
+\end{itemize}
+
+\section{Installation}
+
+All commands are run in the project folder \texttt{mcvt}.
+
+\begin{enumerate}
+	\item Install the Python packages:\\
+	\texttt{pip install -r requirements.txt}
+	\item Create an operator account (choose your own name and password):\\
+	\texttt{php web/bin/create-user.php <name> <password>}
+	\item For recorded videos only, write the 960-pixel analysis copies once:\\
+	\texttt{python engine/prepare\_streams.py}
+	\item Optionally, set up the email account used to send journey videos. The script
+	asks for the provider, the address and the password, checks the login and sends a
+	test email:\\
+	\texttt{python engine/email\_setup.py}
+\end{enumerate}
+
+For Gmail, 2-Step Verification must be turned on and an \emph{App Password} used
+instead of the normal password.
+
+\section{Starting the System}
+
+Run \texttt{start.bat}. It opens three windows: the WebSocket hub, the web server and
+the AI engine. On Linux, or to start them by hand, run each of these in its own
+terminal:
+
+\begin{itemize}
+	\item \texttt{php web/bin/ws-server.php}
+	\item \texttt{php web/bin/serve.php}
+	\item \texttt{python engine/run\_engine.py}
+\end{itemize}
+
+Then open \texttt{http://127.0.0.1:8080} in the browser and sign in. The AI engine
+needs about a minute to load its models before the first boxes appear.
+
+\section{Using the Dashboard}
+
+\subsection{Watching the Cameras}
+
+The \emph{Grid View} shows all six cameras with live boxes and vehicle IDs. Below each
+camera are its resolution, frame rate, analysis rate and the number of vehicles in
+view. \emph{Focus Stream} shows one camera large. The event log at the bottom right
+reports detections, re-identifications and camera switches in plain English.
+
+\subsection{Following a Vehicle}
+
+Click a vehicle, either its box on the video or its entry in the vehicle gallery. The
+view switches to the camera that sees it best, and the right-hand panel shows its type,
+colour, state, the cameras it is on now, and its complete journey with the time of each
+camera visit. With \emph{Cross-Camera Auto-Switch} on, the view follows the vehicle
+from camera to camera and a banner announces each switch. Turn the switch off to choose
+the camera yourself. \emph{Return to Camera Grid} stops following.
+
+When the vehicle leaves every camera, it is marked as \emph{Searching} together with the
+cameras where it is expected next, and the view switches automatically when it appears
+again.
+
+\subsection{Replaying a Journey}
+
+Press \emph{Replay journey} in the vehicle panel, or click one of the camera visits in
+the journey list. The recorded video of each visit is played in order, with the
+vehicle's box drawn, switching camera along its path. The controls below the video
+pause, skip and change the speed; \emph{Back to live} returns to the live view.
+
+\subsection{Requesting a Journey Video}
+
+In the vehicle panel press \emph{Request full video}, enter an email address if the
+video should be sent, and press \emph{Send}. Leave the address empty to only build the
+video for download. The progress appears under \emph{Requests} in the vehicle gallery,
+where the finished video can also be downloaded.
+
+\subsection{Searching Vehicles}
+
+The vehicle gallery has three tabs: \emph{Live} for vehicles in view, \emph{All} for the
+history, and \emph{Requests} for video requests. The search box filters by ID, type,
+colour or camera.
+
+\section{Configuration Reference}
+
+All settings are in \texttt{config.yaml}; each one is explained by a comment next to it.
+The table below lists the ones an administrator is most likely to change.
+
+\begin{center}
+	\small
+	\begin{tabular}{|p{5.6cm}|p{1.6cm}|p{6.2cm}|}
+		\hline
+		\textbf{Parameter} & \textbf{Value} & \textbf{Meaning}\\ \hline
+		\texttt{cameras.discover.directory} & \texttt{../dataset} & Folder with the camera videos\\ \hline
+		\texttt{cameras.sources} & -- & RTSP cameras to add\\ \hline
+		\texttt{cameras.clock\_start} & 08:00:00 & Shared clock at playback start\\ \hline
+		\texttt{detection.model} & v2 & Detector weights\\ \hline
+		\texttt{detection.confidence} & 0.50 & Minimum detection confidence\\ \hline
+		\texttt{detection.nms\_iou} & 0.40 & Overlap limit for duplicate boxes\\ \hline
+		\texttt{tracking.max\_age} & 8 & Analysed frames a lost track survives\\ \hline
+		\texttt{reid.weights} & e2e & ReID network weights\\ \hline
+		\texttt{reid.similarity\_threshold} & 0.64 & Similarity needed to reuse an ID\\ \hline
+		\texttt{reid.overlapping\_cameras} & 4 pairs & Cameras that watch the same place\\ \hline
+		\texttt{reid.route} & C11--C61 & Driving route\\ \hline
+		\texttt{reid.route\_max\_seconds} & 300 & Longest wait for the next camera\\ \hline
+		\texttt{switching.hysteresis} & 0.15 & Margin needed to switch camera\\ \hline
+		\texttt{switching.buffer\_frames} & 5 & Cycles the margin must hold\\ \hline
+		\texttt{pipeline.display\_delay\_seconds} & 2.5 & Delay of the live view\\ \hline
+		\texttt{email.max\_attachment\_mb} & 25 & Largest video that is attached\\ \hline
+	\end{tabular}
+\end{center}
+
+\section{Troubleshooting}
+
+\begin{itemize}
+	\item \textbf{The dashboard shows ``AI engine offline''.} The engine is still loading or
+	has stopped. Check its window for an error message and start it again.
+	\item \textbf{A camera shows ``offline''.} The video file or RTSP stream cannot be read.
+	Check the path or address in \texttt{config.yaml}; the engine retries every
+	5~seconds.
+	\item \textbf{A video request fails with an email error.} The SMTP login was rejected.
+	Run \texttt{python engine/email\_setup.py} again; for Gmail use an App Password.
+	\item \textbf{The system is slow.} Make sure the analysis copies were created, close
+	other heavy programs, or lower \texttt{pipeline.max\_cameras\_per\_cycle}.
+	\item \textbf{A port is already in use.} Another copy of the system is running.
+	\texttt{start.bat} stops old copies before starting; otherwise close them by hand.
+\end{itemize}

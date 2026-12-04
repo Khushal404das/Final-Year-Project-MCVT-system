@@ -1,0 +1,72 @@
+﻿................................................x............            [100%]
+=================================== PASSES ====================================
+________________ test_tc_ve_04_handle_missing_clip_gracefully _________________
+------------------------------ Captured log call ------------------------------
+WARNING  stitcher:stitcher.py:162 Clip file C:\Users\840 G5\AppData\Local\Temp\pytest-of-840 G5\pytest-3\test_tc_ve_04_handle_missing_c0\deleted.mp4 is missing or unreadable - skipping it
+WARNING  stitcher:stitcher.py:162 Clip file C:\Users\840 G5\AppData\Local\Temp\pytest-of-840 G5\pytest-3\test_tc_ve_04_handle_missing_c0\corrupt.mp4 is missing or unreadable - skipping it
+_____________ test_tc_ve_05_email_failure_on_invalid_credentials ______________
+------------------------------ Captured log call ------------------------------
+ERROR    email:emailer.py:98 SMTP login failed - check SMTP_USER / SMTP_PASSWORD (535 5.7.8 Username and Password not accepted)
+=========================== short test summary info ===========================
+PASSED tests/test_attributes.py::test_camera_tint_is_removed_before_naming
+PASSED tests/test_attributes.py::test_no_colour_until_camera_tint_is_known
+PASSED tests/test_attributes.py::test_colour_relation_ladder
+PASSED tests/test_attributes.py::test_type_groups_allow_car_truck_but_not_motorcycle
+PASSED tests/test_attributes.py::test_same_features_but_different_colour_gets_new_id
+PASSED tests/test_attributes.py::test_same_features_and_colour_gets_same_id
+PASSED tests/test_attributes.py::test_stored_vehicle_needs_several_colour_readings
+PASSED tests/test_attributes.py::test_new_track_first_crop_colour_counts
+PASSED tests/test_attributes.py::test_attributes_follow_a_merge
+PASSED tests/test_config_tracking.py::test_tc_cf_01_all_thresholds_come_from_config
+PASSED tests/test_config_tracking.py::test_tc_cf_02_six_cameras_configured
+PASSED tests/test_config_tracking.py::test_tc_cf_03_shared_clock_conversion
+PASSED tests/test_config_tracking.py::test_tc_tr_01_moving_vehicle_keeps_its_track_id
+PASSED tests/test_config_tracking.py::test_tc_tr_02_two_vehicles_get_different_ids
+PASSED tests/test_config_tracking.py::test_tc_tr_03_short_occlusion_is_predicted
+PASSED tests/test_config_tracking.py::test_tc_tr_04_lost_vehicle_is_removed_after_max_age
+PASSED tests/test_config_tracking.py::test_tc_tr_05_detection_box_helpers
+PASSED tests/test_database_jobs.py::test_tc_db_01_schema_creates_all_tables
+PASSED tests/test_database_jobs.py::test_tc_db_02_global_ids_are_sequential_and_unique
+PASSED tests/test_database_jobs.py::test_tc_db_03_embeddings_round_trip
+PASSED tests/test_database_jobs.py::test_tc_db_04_merge_moves_all_data_to_one_vehicle
+PASSED tests/test_database_jobs.py::test_tc_db_05_merge_chain_resolves_to_final_id
+PASSED tests/test_database_jobs.py::test_tc_db_06_journey_clips_in_time_order_with_padding
+PASSED tests/test_database_jobs.py::test_tc_db_07_job_queue_is_claimed_once
+PASSED tests/test_detection.py::test_tc_vd_01_detect_vehicle_in_clear_frame
+PASSED tests/test_detection.py::test_tc_vd_02_no_detection_on_empty_frame
+PASSED tests/test_detection.py::test_tc_vd_03_detect_multiple_vehicles
+PASSED tests/test_detection.py::test_tc_vd_04_detection_under_low_light
+PASSED tests/test_detection.py::test_tc_vd_05_filter_non_vehicle_objects
+PASSED tests/test_flow.py::test_box_follows_moving_vehicle
+PASSED tests/test_flow.py::test_box_stays_when_nothing_moves
+PASSED tests/test_handoff.py::test_vehicle_that_left_matches_in_next_camera_at_lower_threshold
+PASSED tests/test_handoff.py::test_no_lowered_threshold_while_vehicle_still_visible_or_after_window
+PASSED tests/test_handoff.py::test_followed_vehicle_uses_follow_threshold
+PASSED tests/test_handoff.py::test_new_id_is_merged_into_vehicle_that_just_left
+PASSED tests/test_id_rule.py::test_highest_similarity_above_threshold_wins
+PASSED tests/test_id_rule.py::test_below_threshold_gives_new_id
+PASSED tests/test_id_rule.py::test_id_live_on_another_camera_is_not_given_out_again
+PASSED tests/test_id_rule.py::test_higher_similarity_takes_the_id_from_a_weaker_holder
+PASSED tests/test_id_rule.py::test_id_without_features_is_merged_by_its_first_sample
+PASSED tests/test_id_rule.py::test_overlapping_camera_gives_the_one_live_vehicle_its_id
+PASSED tests/test_id_rule.py::test_overlap_link_needs_exactly_one_candidate
+PASSED tests/test_id_rule.py::test_displace_removes_the_losers_samples
+PASSED tests/test_reid.py::test_tc_ri_01_new_vehicle_gets_new_global_id
+PASSED tests/test_reid.py::test_tc_ri_02_match_same_vehicle_across_two_cameras
+PASSED tests/test_reid.py::test_tc_ri_03_reject_match_for_different_vehicle
+PASSED tests/test_reid.py::test_tc_ri_04_reidentify_after_occlusion
+PASSED tests/test_reid.py::test_same_camera_two_tracks_never_share_an_id
+PASSED tests/test_stitching_email.py::test_tc_ve_01_stitch_clips_in_chronological_order
+PASSED tests/test_stitching_email.py::test_tc_ve_02_deduplicate_overlapping_segments
+PASSED tests/test_stitching_email.py::test_tc_ve_04_handle_missing_clip_gracefully
+PASSED tests/test_stitching_email.py::test_tc_ve_03_email_sent_with_attachment
+PASSED tests/test_stitching_email.py::test_tc_ve_05_email_failure_on_invalid_credentials
+PASSED tests/test_switching.py::test_tc_cs_01_switch_to_higher_resolution_camera
+PASSED tests/test_switching.py::test_tc_cs_02_hysteresis_prevents_unnecessary_switching
+PASSED tests/test_switching.py::test_tc_cs_03_switch_only_after_five_consecutive_frames
+PASSED tests/test_switching.py::test_tc_cs_03_streak_resets_when_candidate_drops
+PASSED tests/test_switching.py::test_tc_cs_04_overlap_zone_selects_larger_bbox
+PASSED tests/test_switching.py::test_tc_cs_05_fallback_when_active_camera_loses_vehicle
+PASSED tests/test_switching.py::test_score_formula_uses_resolution_weight
+XFAIL tests/test_reid.py::test_tc_ri_05_feature_extraction_performance - 30 ms target needs a GPU (SRS 2.6); CPU-only measured 3294 ms/crop
+60 passed, 1 xfailed in 390.87s (0:06:30)

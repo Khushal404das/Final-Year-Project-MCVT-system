@@ -1,0 +1,1385 @@
+\documentclass[aspectratio=169]{beamer}
+
+% Theme and Color Scheme
+\usetheme{Madrid}
+\usecolortheme{seahorse}
+
+% Custom Colors
+\definecolor{primaryblue}{RGB}{0,102,204}
+\definecolor{secondaryblue}{RGB}{51,153,255}
+\definecolor{darkgray}{RGB}{51,51,51}
+\definecolor{lightgray}{RGB}{245,245,245}
+\definecolor{accentorange}{RGB}{255,102,0}
+\definecolor{checkgreen}{RGB}{0,153,51}
+\definecolor{crossgray}{RGB}{180,180,180}
+
+\setbeamercolor{structure}{fg=primaryblue}
+\setbeamercolor{palette primary}{bg=primaryblue,fg=white}
+\setbeamercolor{palette secondary}{bg=secondaryblue,fg=white}
+\setbeamercolor{palette tertiary}{bg=darkgray,fg=white}
+\setbeamercolor{frametitle}{bg=primaryblue,fg=white}
+\setbeamercolor{title}{bg=primaryblue,fg=white}
+\setbeamercolor{item}{fg=primaryblue}
+\setbeamercolor{block title}{bg=primaryblue,fg=white}
+\setbeamercolor{block body}{bg=lightgray,fg=darkgray}
+
+% Packages
+\usepackage[utf8]{inputenc}
+\usepackage{graphicx}
+\usepackage{tikz}
+\usepackage{hyperref}
+\usepackage{multicol}
+\usepackage{colortbl}
+\usepackage{array}
+\usepackage{booktabs}
+\usepackage{makecell}
+\usepackage{amssymb}
+\DeclareUnicodeCharacter{2713}{\checkmark}
+\DeclareUnicodeCharacter{2265}{\ensuremath{\geq}}
+\usetikzlibrary{shapes,arrows,positioning,shadows}
+
+% Custom Commands for icons using TikZ
+\newcommand{\checkicon}{\tikz[baseline=-0.5ex]\node[draw,circle,fill=accentorange,text=white,inner sep=1pt,scale=0.6]{✓};}
+\newcommand{\bulleticon}{\tikz[baseline=-0.5ex]\node[draw,circle,fill=primaryblue,inner sep=2pt,scale=0.5]{};}
+\newcommand{\arrowicon}{\tikz[baseline=-0.5ex]\draw[->,thick,accentorange] (0,0) -- (0.3,0);}
+
+% Checkmark and cross for comparison table
+\newcommand{\cmark}{\textcolor{checkgreen}{\textbf{\checkmark}}}
+\newcommand{\xmark}{\textcolor{crossgray}{--}}
+
+% Add logo to all frames
+\logo{}
+\addtobeamertemplate{background}{}{
+  \begin{tikzpicture}[overlay, remember picture]
+    \node[anchor=south east, xshift=-0.2cm, yshift=0.3cm]
+      at (current page.south east) {
+        \includegraphics[height=1.8cm]{university_logo.png}
+      };
+  \end{tikzpicture}
+}
+
+% Remove navigation symbols
+\setbeamertemplate{navigation symbols}{}
+
+% Custom footer
+\setbeamertemplate{footline}{
+  \leavevmode%
+  \hbox{%
+  \begin{beamercolorbox}[wd=.5\paperwidth,ht=2.5ex,dp=1ex,center]{title in head/foot}%
+    \usebeamerfont{title in head/foot}\insertshorttitle
+  \end{beamercolorbox}%
+  \begin{beamercolorbox}[wd=.5\paperwidth,ht=2.5ex,dp=1ex,right]{date in head/foot}%
+    \usebeamerfont{date in head/foot}\insertshortdate{}\hspace*{2em}
+    \insertframenumber{} / \inserttotalframenumber\hspace*{2ex}
+  \end{beamercolorbox}}%
+  \vskip0pt%
+}
+
+% Title Information
+\title[Agent-based Vision Mixer for Video Broadcasts]{Agent-based Vision Mixer for Video Broadcasts}
+\subtitle{Final Year Project - Mid Presentation}
+\author[Sami Ullah \& Khushal Das]{Sami Ullah (22P-9323) \\ Khushal Das (22P-9341)}
+\institute{Supervisor: Dr. Omar Osman Khan}
+\date{\today}
+
+\begin{document}
+
+% Title Slide
+{
+\setbeamertemplate{footline}{}
+\begin{frame}
+  \titlepage
+  \begin{center}
+    \begin{tikzpicture}[overlay, remember picture]
+      \node[anchor=south, yshift=0.3cm] at (current page.south) {
+        \textcolor{primaryblue}{\rule{0.8\paperwidth}{2pt}}
+      };
+    \end{tikzpicture}
+  \end{center}
+\end{frame}
+}
+
+%------------------ Introduction ------------------%
+\section{Introduction}
+
+\begin{frame}{Introduction}
+\begin{itemize}
+\item Tracks vehicles across multiple cameras
+\item Use Models for detection and re-identification
+\item Automatically switches best camera view
+\item Generates summarized video of vehicle journey
+\item Sends video via email
+\end{itemize}
+\end{frame}
+
+
+%------------------ Class Diagram ------------------%
+\section{Class Diagram}
+
+\begin{frame}{Class Diagram}
+\centering
+\includegraphics[width=\linewidth, height=0.82\textheight,keepaspectratio]{class.png}
+\end{frame}
+
+
+%------------------ Use Case Diagram ------------------%
+\section{Use Case Diagram}
+
+\begin{frame}{Use Case Diagram}
+\centering
+\includegraphics[width=0.8\linewidth,height=0.89\textheight,keepaspectratio]{UsecaseDiagram.png}
+\end{frame}
+
+%------------------ Swimlane Diagram ------------------%
+\section{Swimlane Diagram}
+
+\begin{frame}{Swimlane Diagram}
+\centering
+\includegraphics[width=0.9\linewidth, height=0.89\textheight,keepaspectratio]{swimlaneDiagram.png}
+\end{frame}
+
+%------------------ Sequence Diagram ------------------%
+\section{Sequence Diagram}
+
+\begin{frame}{Sequence Diagram}
+\centering
+\includegraphics[width=\linewidth, height=0.9\textheight,keepaspectratio]{sequence.png}
+\end{frame}
+
+%------------------ Component Diagram ------------------%
+\section{Component Diagram}
+
+\begin{frame}{Component Diagram}
+\centering
+\includegraphics[width=0.7\linewidth, height=1.2\textheight,keepaspectratio]{componentDiagramFinal.png}
+\end{frame}
+
+%------------------ ER Diagram ------------------%
+\section{ER Diagram}
+
+\begin{frame}{ER Diagram}
+\centering
+\includegraphics[width=0.7\linewidth,height=1.2\textheight,keepaspectratio]{ER.png}
+\end{frame}
+
+
+
+
+
+%==================== TEST CASES ====================%
+\section{Testing}
+
+%------------------ Test Case first Slide ------------------%
+\begin{frame}{Test Cases}
+
+\footnotesize
+
+\textbf{Module 1: Vehicle Detection}
+
+\vspace{0.5em}
+
+\begin{tabular}{|p{3.5cm}|p{7.5cm}|}
+\hline
+\textbf{Field} & \textbf{Description} \\
+\hline
+Test Case ID & TC-VD-01 \\
+\hline
+Test Case Name & Detect Vehicle in Clear Frame \\
+\hline
+Module & Vehicle Detection \\
+\hline
+Objective & Verify that the model correctly detects a vehicle in a clear, unobstructed frame. \\
+\hline
+Preconditions & Model is loaded with COCO weights. Camera C1 is active and streaming. \\
+\hline
+Test Input & High-resolution frame containing a single car in daylight conditions. \\
+\hline
+Test Steps &
+1. Start vehicle detection module. \newline
+2. Input frame from Camera C1. \newline
+3. Retrieve detections. \newline
+4. Verify class label and confidence score. \\
+\hline
+Expected Result & Detection with class = car and confidence ≥ 0.80. Bounding box displayed. \\
+\hline
+Actual Result & Car detected, confidence 0.97, bounding box 587 $\times$ 302 px. \\
+\hline
+Pass / Fail & \textcolor{checkgreen}{\textbf{PASS}} \\
+\hline
+\end{tabular}
+
+\end{frame}
+
+
+%----second slide----%
+\begin{frame}{Test Cases}
+
+\scriptsize
+\textbf{Module 1: Vehicle Detection}
+
+\vspace{0.5em}
+
+\begin{tabular}{|p{3.5cm}|p{7.5cm}|}
+\hline
+\textbf{Field} & \textbf{Description} \\
+\hline
+Test Case ID & TC-VD-02 \\
+\hline
+Test Case Name & No Detection on Empty Frame \\
+\hline
+Module & Vehicle Detection \\
+\hline
+Objective & Verify that the system returns zero detections when no vehicle is present. \\
+\hline
+Preconditions & Model is loaded. Camera feed is active. \\
+\hline
+Test Input & Frame showing empty road with no vehicles. \\
+\hline
+Test Steps &
+1. Feed empty frame to detection module. \newline
+2. Retrieve detection list. \newline
+3. Check number of detections. \\
+\hline
+Expected Result & Detection list is empty. No bounding boxes. System waits for next frame. \\
+\hline
+Actual Result & 0 detections, no bounding boxes. \\
+\hline
+Pass / Fail & \textcolor{checkgreen}{\textbf{PASS}} \\
+\hline
+\end{tabular}
+
+\end{frame}
+
+%-----------------third slide-----------------%
+\begin{frame}{Test Cases}
+
+\scriptsize
+\textbf{Module 2: Camera Switching Engine}
+
+\vspace{0.5em}
+
+\begin{tabular}{|p{3.5cm}|p{7.5cm}|}
+\hline
+\textbf{Field} & \textbf{Description} \\
+\hline
+Test Case ID & TC-CS-01 \\
+\hline
+Test Case Name & Switch to Higher Resolution Camera \\
+\hline
+Module & Camera Switching Engine \\
+\hline
+Objective & Verify system switches to camera with higher resolution score. \\
+\hline
+Preconditions & Cameras C1 and C2 active. C2 has higher resolution. Same vehicle detected in both. \\
+\hline
+Test Input & Vehicle in C1 (0.55) and C2 (0.82). \\
+\hline
+Test Steps &
+1. Provide scores to switching engine. \newline
+2. Call selectBestCamera(). \newline
+3. Observe selected camera. \\
+\hline
+Expected Result & Camera C2 selected (higher score, above threshold). \\
+\hline
+Actual Result & Camera C2 selected (0.82 vs 0.55). \\
+\hline
+Pass / Fail & \textcolor{checkgreen}{\textbf{PASS}} \\
+\hline
+\end{tabular}
+
+\end{frame}
+
+%------------------ fourth slide ------------------%
+\begin{frame}{Test Cases}
+
+\scriptsize
+\textbf{Module 2: Camera Switching Engine}
+
+\vspace{0.5em}
+
+\begin{tabular}{|p{3.5cm}|p{7.5cm}|}
+\hline
+\textbf{Field} & \textbf{Description} \\
+\hline
+Test Case ID & TC-CS-04 \\
+\hline
+Test Case Name & Handle Overlap Zone Between Cameras \\
+\hline
+Module & Camera Switching Engine \\
+\hline
+Objective & Ensure best camera is selected in overlap and duplicate feed is avoided. \\
+\hline
+Preconditions & C1 and C2 detect same vehicle. Overlap detection enabled. \\
+\hline
+Test Input & C1 bbox = 2400 px$^2$, C2 bbox = 5100 px$^2$. \\
+\hline
+Test Steps &
+1. Trigger handleOverlapZone(). \newline
+2. Compare bbox area and resolution. \newline
+3. Verify active feed and duplication. \\
+\hline
+Expected Result & C2 selected (larger bbox). Single feed shown. No duplicate entry. \\
+\hline
+Actual Result & C2 active (larger bbox), C1 suppressed; one feed, no duplicate. \\
+\hline
+Pass / Fail & \textcolor{checkgreen}{\textbf{PASS}} \\
+\hline
+\end{tabular}
+
+\end{frame}
+
+%------------------ fifth slide ------------------%
+\begin{frame}{Test Cases}
+
+\scriptsize
+\textbf{Module 3: Re-Identification / Cross-Camera Matching}
+
+\vspace{0.5em}
+
+\begin{tabular}{|p{3.5cm}|p{7.5cm}|}
+\hline
+\textbf{Field} & \textbf{Description} \\
+\hline
+Test Case ID & TC-RI-01 \\
+\hline
+Test Case Name & Assign Global ID to New Vehicle \\
+\hline
+Module & ReID / Cross-Camera Matching \\
+\hline
+Objective & Verify new global ID is assigned when no match exists. \\
+\hline
+Preconditions & Feature database empty. ResNet-IBN model loaded. \\
+\hline
+Test Input & Cropped vehicle image from Camera C1 (first appearance). \\
+\hline
+Test Steps &
+1. Extract feature embedding. \newline
+2. Call matchAcrossCameras(). \newline
+3. Verify new global ID creation. \\
+\hline
+Expected Result & New ID (e.g., VH-001) created and stored with embedding. \\
+\hline
+Actual Result & New ID VH-001 created, 1 embedding stored. \\
+\hline
+Pass / Fail & \textcolor{checkgreen}{\textbf{PASS}} \\
+\hline
+\end{tabular}
+
+\end{frame}
+
+%------------------six slide ------------------%
+\begin{frame}{Test Cases}
+
+\scriptsize
+\textbf{Module 3: Re-Identification / Cross-Camera Matching}
+
+\vspace{0.5em}
+
+\begin{tabular}{|p{3.5cm}|p{7.5cm}|}
+\hline
+\textbf{Field} & \textbf{Description} \\
+\hline
+Test Case ID & TC-RI-03 \\
+\hline
+Test Case Name & Reject Match for Different Vehicle \\
+\hline
+Module & ReID / Cross-Camera Matching \\
+\hline
+Objective & Ensure different vehicles are not assigned same ID. \\
+\hline
+Preconditions & VH-001 exists (red sedan). New blue truck appears. \\
+\hline
+Test Input & Cropped image of blue truck (Camera C2). \\
+\hline
+Test Steps &
+1. Extract embedding. \newline
+2. Compute cosine similarity. \newline
+3. Check ID assignment. \\
+\hline
+Expected Result & Similarity $<$ 0.75. New ID (VH-002) assigned. \\
+\hline
+Actual Result & Similarity 0.12 ($<$ 0.75); new ID VH-002 assigned. \\
+\hline
+Pass / Fail & \textcolor{checkgreen}{\textbf{PASS}} \\
+\hline
+\end{tabular}
+
+\end{frame}
+
+%------------------ seventh slide ------------------%
+\begin{frame}{Test Cases}
+
+\scriptsize
+\textbf{Module 4: Video Stitching and Email Delivery}
+
+\vspace{0.5em}
+
+\begin{tabular}{|p{3.5cm}|p{7.5cm}|}
+\hline
+\textbf{Field} & \textbf{Description} \\
+\hline
+Test Case ID & TC-VE-01 \\
+\hline
+Test Case Name & Stitch Clips in Chronological Order \\
+\hline
+Module & Video Stitching and Email Delivery \\
+\hline
+Objective & Verify clips are combined in correct time order. \\
+\hline
+Preconditions & Clips from C1, C2, C3 stored. FFmpeg installed. \\
+\hline
+Test Input & Clip A (0--15s), Clip B (14--28s), Clip C (27--40s). \\
+\hline
+Test Steps &
+1. Add clips randomly. \newline
+2. Call stitch(). \newline
+3. Verify output order. \\
+\hline
+Expected Result & Output follows A $\rightarrow$ B $\rightarrow$ C. Duration $\approx$ 40s. No errors. \\
+\hline
+Actual Result & Order C1 $\rightarrow$ C2 $\rightarrow$ C3, duration 40.0 s, no errors. \\
+\hline
+Pass / Fail & \textcolor{checkgreen}{\textbf{PASS}} \\
+\hline
+\end{tabular}
+
+\end{frame}
+
+%------------------ eighth slide ------------------%
+\begin{frame}{Test Cases}
+
+\scriptsize
+\textbf{Module 4: Video Stitching and Email Delivery}
+
+\vspace{0.5em}
+
+\begin{tabular}{|p{3.5cm}|p{7.5cm}|}
+\hline
+\textbf{Field} & \textbf{Description} \\
+\hline
+Test Case ID & TC-VE-02 \\
+\hline
+Test Case Name & Deduplicate Overlapping Clip Segments \\
+\hline
+Module & Video Stitching and Email Delivery \\
+\hline
+Objective & Ensure overlapping clips keep only higher-quality segment. \\
+\hline
+Preconditions & C1 and C2 overlap. C2 has higher resolution. \\
+\hline
+Test Input & C1 (720p), C2 (1080p) same time window. \\
+\hline
+Test Steps &
+1. Add both clips. \newline
+2. Call deduplicateOverlaps(). \newline
+3. Stitch and verify output. \\
+\hline
+Expected Result & Only C2 clip retained. No duplicate time segments. \\
+\hline
+Actual Result & Only C2 (1080p) kept; output 8.0 s, no duplicate segment. \\
+\hline
+Pass / Fail & \textcolor{checkgreen}{\textbf{PASS}} \\
+\hline
+\end{tabular}
+
+\end{frame}
+
+%==================== LITERATURE REVIEW ====================%
+\section{Literature Review}
+
+%------------------ Paper Summaries Slide 1 ------------------%
+\begin{frame}{Literature Review - Paper Summaries (1/3)}
+
+\scriptsize
+
+\begin{block}{[1] Robust Deep Networks MO-MCT - \textit{Multimedia Tools \& Applications (2023)}}
+4-step deep learning pipeline: Mask R-CNN detection + Deep SORT tracking + ResNet-152 Re-ID with aggregation loss across 46 cameras. IDF1 = 0.8289 on AI City Challenge Track 3. Reuses ROI features to reduce training time.
+\end{block}
+
+\vspace{0.3em}
+
+\begin{block}{[2]Dynamic Global Tracker (DGT) - \textit{Scientific Reports (2026)}}
+Online MCMT framework integrating cross-camera association directly into tracking. Hybrid Fusion Module (HFM) handles resolution disparity between cameras. Stable Trajectory Manager (STM) removes static/occluded noise. Achieves 90 FPS.
+\end{block}
+
+\vspace{0.3em}
+
+
+
+\end{frame}
+
+%------------------ Paper Summaries Slide 2 ------------------%
+\begin{frame}{Literature Review - Paper Summaries (2/3)}
+
+\scriptsize
+\begin{block}{[3] - Multi-Camera Vehicle Tracking - \textit{CVPR Workshop (2022)}}
+2nd-place system at AI City Challenge 2022 (IDF1 = 0.8437). YOLOv5x6 detection + ResNet-IBN Re-ID + multi-level 4-round association + zone-based tracklet merging + spatial-temporal multi-camera matching with U-turn handling.
+\end{block}
+
+\begin{block}{[4] Multicamera Video Stitching Surveillance - \textit{VAWKUM Trans.} (2019) }
+Combines multiple CCTV feeds into a single panoramic view. Pipeline: ORB feature identification $\rightarrow$ RANSAC matching $\rightarrow$ multi-band blending. SURF recommended for best performance. Temporal synchronization ensures frame-level alignment between streams.
+\end{block}
+\end{frame}
+%------------------ Paper Summaries Slide 3 ------------------%
+\begin{frame}{Literature Review - Paper Summaries (3/3)}
+
+\begin{block}{[5] SAE-MCVT Edge Computing Framework - \textit{arXiv:2511.13904} (2025) }
+First scalable real-time MCVT on edge hardware (NVIDIA Jetson). YOLO + ByteTrack + ResNet-50 features on edge nodes; metadata aggregated at central server. Self-supervised KDE-based camera link model --- no manual zone annotation required.
+\end{block}
+
+\vspace{0.1em}
+
+\begin{block}{[6] City-Scale MCVT Camera Link Model - \textit{ResearchGate} (2025)}
+Improved self-supervised camera link model: clusters trajectory entry/exit positions and computes KDE-based transition time distributions automatically. Spatial-temporal constraints filter tracklet candidates before appearance matching - reduces false associations significantly.
+\end{block}
+\vspace{0.3em}
+
+\end{frame}
+
+%------------------ Comparison Table ------------------%
+\begin{frame}{Literature Review - Feature Comparison}
+
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.3}
+
+\begin{center}
+\begin{tabular}{|>{\raggedright\arraybackslash}p{2.8cm}|>{\centering\arraybackslash}p{1.2cm}|>{\centering\arraybackslash}p{1.1cm}|>{\centering\arraybackslash}p{1.3cm}|>{\centering\arraybackslash}p{1.2cm}|>{\centering\arraybackslash}p{1.2cm}|>{\centering\arraybackslash}p{1.1cm}|}
+\hline
+\rowcolor{primaryblue}
+\textcolor{white}{\textbf{Reference}} &
+\textcolor{white}{\textbf{\makecell{Vehicle\\Detection}}} &
+\textcolor{white}{\textbf{\makecell{Re-ID}}} &
+\textcolor{white}{\textbf{\makecell{Camera\\Switching}}} &
+\textcolor{white}{\textbf{\makecell{Video\\Stitching}}} &
+\textcolor{white}{\textbf{\makecell{Real-Time\\Tracking}}} &
+\textcolor{white}{\textbf{\makecell{Auto\\Email}}} \\
+\hline
+[1] Robust Deep Networks MO-MCT  \& Applications   & \cmark & \cmark & \xmark & \xmark & \xmark  & \xmark \\
+\hline
+[2] Dynamic Global Tracker (DGT) & \cmark & \cmark & \xmark & \xmark & \cmark & \xmark \\
+\hline
+[3] Multi-Camera Vehicle Tracking      & \cmark & \cmark & \xmark & \xmark & \xmark & \xmark \\
+\hline
+[4] Multicamera Video Stitching Surveillance      & \xmark & \xmark & \xmark & \cmark & \xmark & \xmark \\
+\hline
+[5] SAE-MCVT Edge Computing Framework     & \cmark & \cmark & \xmark & \xmark & \cmark &  \xmark \\
+\hline
+[6] City-Scale MCVT Camera Link Model    & \cmark & \cmark & \xmark & \xmark & \xmark & \xmark \\
+\hline
+\rowcolor{accentorange!25}
+\textbf{Our FYP}    & \cmark & \cmark & \cmark & \cmark & \cmark & \cmark \\
+\hline
+\end{tabular}
+\end{center}
+
+\vspace{0.4em}
+\begin{center}
+\textcolor{checkgreen}{\checkmark} = Feature present \quad
+\textcolor{crossgray}{--} = Not addressed \quad
+\colorbox{accentorange!25}{\phantom{XX}} = Our FYP (highlighted)
+\end{center}
+
+\end{frame}
+
+%------------------ Overall Conclusions ------------------%
+\begin{frame}{Literature Review - Overall Conclusions  (1/2)}
+
+\scriptsize
+
+\begin{columns}[T]
+
+\begin{column}{0.48\textwidth}
+
+\begin{block}{\small Detection is Solved}
+All 5 tracking papers use YOLO or Mask R-CNN. YOLOv8 is the current state-of-the-art baseline - we adopt this directly with COCO class filtering.
+\end{block}
+
+\vspace{0.3em}
+
+\begin{block}{\small Re-ID is the Core Challenge}
+ResNet-IBN with cosine similarity is the dominant approach for cross-camera matching - confirmed consistently across 4 of the 6 reviewed papers.
+\end{block}
+
+\vspace{0.3em}
+
+\begin{block}{\small Camera Switching = Our Novelty}
+\textbf{No reviewed paper} implements quality-based camera switching with hysteresis and overlap zone handling. This is our FYP's unique contribution.
+\end{block}
+
+\end{column}
+\end{columns}
+\end{frame}
+%------------------ Overall Conclusions ------------------%
+\begin{frame}{Literature Review - Overall Conclusions  (2/2)}
+
+\scriptsize
+
+\begin{columns}[T]
+
+\begin{column}{0.48\textwidth}
+
+\begin{block}{\small Video Stitching is Understudied}
+Only Ali et al.\ (2019) addresses multi-camera video stitching. Our automatic clip assembly with timestamp deduplication fills a clear research gap.
+\end{block}
+
+\vspace{0.3em}
+
+\begin{block}{\small Real-Time is Achievable}
+DGT (90 FPS) and SAE-MCVT (IDF1 = 61.2 at 15 FPS on 2K streams) confirm that real-time MCMT is feasible --- supporting our system's viability.
+\end{block}
+
+\vspace{0.3em}
+
+\begin{block}{\small Email Delivery is Unexplored}
+\textbf{No existing system} automates compiled journey video delivery via email. Our output module is entirely novel across all reviewed literature.
+\end{block}
+
+\end{column}
+\end{columns}
+
+\end{frame}
+%==================== PROTOTYPE ====================%
+\section{Prototype}
+
+\begin{frame}{Prototype}
+\centering
+\includegraphics[width=\linewidth, height=0.88\textheight, keepaspectratio]{prototype.png}
+\end{frame}
+
+
+%==================== DATASET ====================%
+\section{Dataset}
+
+%------------------ Dataset Videos ------------------%
+\begin{frame}{Dataset -- Videos}
+\begin{columns}[T]
+  \begin{column}{0.48\textwidth}
+    \includegraphics[width=\linewidth, height=0.72\textheight, keepaspectratio]{dataset_video1.png}
+  \end{column}
+  \begin{column}{0.48\textwidth}
+    \includegraphics[width=\linewidth, height=0.72\textheight, keepaspectratio]{dataset_video2.png}
+  \end{column}
+\end{columns}
+\vspace{0.3em}
+\begin{center}
+  \scriptsize\textcolor{darkgray}{Multi-camera traffic footage used for training and evaluation}
+\end{center}
+\end{frame}
+
+
+%------------------ Dataset Images ------------------%
+\begin{frame}{Dataset -- Raw Images}
+\begin{columns}[T]
+  \begin{column}{0.32\textwidth}
+    \includegraphics[width=\linewidth, height=0.65\textheight, keepaspectratio]{dataset_img1.png}
+  \end{column}
+  \begin{column}{0.32\textwidth}
+    \includegraphics[width=\linewidth, height=0.65\textheight, keepaspectratio]{dataset_img2.png}
+  \end{column}
+  \begin{column}{0.32\textwidth}
+    \includegraphics[width=\linewidth, height=0.65\textheight, keepaspectratio]{dataset_img3.png}
+  \end{column}
+\end{columns}
+\vspace{0.3em}
+\begin{center}
+  \scriptsize\textcolor{darkgray}{Sample frames extracted from multi-camera video streams}
+\end{center}
+\end{frame}
+
+
+%------------------ Labeled Images ------------------%
+\begin{frame}{Dataset -- Labeled Images}
+\begin{columns}[T]
+  \begin{column}{0.32\textwidth}
+    \includegraphics[width=\linewidth, height=0.65\textheight, keepaspectratio]{labeled_img1.png}
+  \end{column}
+  \begin{column}{0.32\textwidth}
+    \includegraphics[width=\linewidth, height=0.65\textheight, keepaspectratio]{labeled_img2.png}
+  \end{column}
+  \begin{column}{0.32\textwidth}
+    \includegraphics[width=\linewidth, height=0.65\textheight, keepaspectratio]{labeled_img3.png}
+  \end{column}
+\end{columns}
+\vspace{0.3em}
+\begin{center}
+  \scriptsize\textcolor{darkgray}{Bounding box annotations applied for vehicle detection training}
+\end{center}
+\end{frame}
+
+
+%==================== NEW SLIDES (CLO) ====================%
+% Helpers used only by the slides below (defined here so the preamble stays unchanged)
+\definecolor{failred}{RGB}{204,0,0}
+\newcommand{\clo}[1]{\hfill{\scriptsize\textcolor{white!85!primaryblue}{[#1]}}}
+\newcommand{\pass}{\textcolor{checkgreen}{\textbf{PASS}}}
+\newcommand{\notmet}{\textcolor{failred}{\textbf{not met}}}
+\newcommand{\fillin}[1]{\textcolor{accentorange}{\textbf{[#1]}}}
+
+%------------------ CLO Overview ------------------%
+\section{Course Learning Outcomes}
+
+\begin{frame}{Course Learning Outcomes (CLOs)}
+\begin{enumerate}
+\setlength{\itemsep}{0.6em}
+\item \textbf{CLO1:} Design \& Data Representation
+\item \textbf{CLO2:} System Integration \& Working Application
+\item \textbf{CLO3:} Testing \& Evaluation
+\item \textbf{CLO4:} Project Demonstration
+\item \textbf{CLO5:} Project Management
+\item \textbf{CLO6:} Team Contribution
+\end{enumerate}
+\end{frame}
+
+%------------------ Problem Statement & Objectives ------------------%
+\begin{frame}{Problem Statement \& Objectives \clo{CLO2 -- Working Application}}
+\small
+\begin{columns}[T]
+\begin{column}{0.47\textwidth}
+\begin{block}{Current Challenges}
+\begin{itemize}
+\item Operators watch many CCTV feeds by hand
+\item Cameras are isolated -- no cross-camera identity
+\item The same car looks different front vs.\ rear
+\item Camera clocks disagree (C41/C51: 7 min 28 s ahead)
+\item Building a vehicle's journey video by hand takes long
+\end{itemize}
+\end{block}
+\end{column}
+\begin{column}{0.47\textwidth}
+\begin{block}{Objectives Achieved}
+\begin{itemize}
+\item[\cmark] Vehicle detection: precision 94\%, recall 87\%
+\item[\cmark] Tracking inside each camera (DeepSORT + IoU)
+\item[\cmark] Cross-camera Re-ID (ResNet50-IBN, cosine)
+\item[\cmark] Route + timestamp hand-off C11 $\rightarrow$ C61
+\item[\cmark] Best-camera switching with hysteresis
+\item[\cmark] Journey video stitched + sent by email
+\item[\cmark] Live web dashboard with shared clock
+\end{itemize}
+\end{block}
+\end{column}
+\end{columns}
+\end{frame}
+
+%==================== CLO1 ====================%
+\section{CLO1: Design \& Data Representation}
+
+\begin{frame}{Database Schema \clo{CLO1 -- DB Representation}}
+\small
+\begin{columns}[T]
+\begin{column}{0.46\textwidth}
+\textbf{SQLite tables (WAL mode):}
+\begin{itemize}
+\setlength{\itemsep}{0pt}
+\item \texttt{vehicles} -- global IDs (VH-...), colour, type
+\item \texttt{embeddings} -- 2048-d Re-ID features
+\item \texttt{sightings} -- one visit of a car to a camera (= one clip)
+\item \texttt{cameras} -- source, resolution, weight
+\item \texttt{switch\_events} -- camera switches
+\item \texttt{merges} -- IDs merged into one vehicle
+\item \texttt{jobs} -- journey-video / email requests
+\item \texttt{users}, \texttt{ws\_tokens}, \texttt{logs}
+\end{itemize}
+\end{column}
+\begin{column}{0.48\textwidth}
+\textbf{Relationships:}
+\begin{itemize}
+\setlength{\itemsep}{2pt}
+\item Vehicle (1) $\rightarrow$ (N) Embeddings
+\item Vehicle (1) $\rightarrow$ (N) Sightings
+\item Camera (1) $\rightarrow$ (N) Sightings
+\item Vehicle (1) $\rightarrow$ (N) Switch events
+\item Vehicle (1) $\rightarrow$ (N) Journey jobs
+\end{itemize}
+\vspace{0.4em}
+\textbf{Stored so far:}
+\begin{itemize}
+\setlength{\itemsep}{2pt}
+\item 24,835 vehicles, 75,584 feature vectors
+\item 122,140 sightings, 83 ID merges
+\end{itemize}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Data Structure \& Algorithm Design \clo{CLO1 -- Data Structure / Algorithm Design}}
+\small
+\begin{columns}[T]
+\begin{column}{0.47\textwidth}
+\textbf{Sighting record (one camera visit):}
+\begin{block}{}
+\scriptsize\ttfamily
+\{ "gid": "VH-24092",\\
+\ \ "camera\_id": "C21",\\
+\ \ "local\_track\_id": "17",\\
+\ \ "start\_clock": "08:01:38",\\
+\ \ "end\_clock": "08:01:52",\\
+\ \ "start\_offset": 98.4,\\
+\ \ "best\_score": 0.031,\\
+\ \ "boxes": [[t, x1, y1, x2, y2], ...],\\
+\ \ "media": "C21\_960p30.mp4" \}
+\end{block}
+\scriptsize Feature vector: 2048-d, L2-normalised (BLOB)
+\end{column}
+\begin{column}{0.49\textwidth}
+\textbf{Key algorithms:}
+\begin{itemize}
+\setlength{\itemsep}{1pt}
+\item \textbf{Cosine similarity} -- Re-ID matching (threshold 0.64)
+\item \textbf{IoU} -- NMS (0.40), track re-link, duplicate removal
+\item \textbf{Camera score} $S = \sqrt{A_{box}/A_{frame}} \cdot w_r$ -- best view
+\item \textbf{Hysteresis} -- switch only after 5 better frames
+\item \textbf{Route gate} -- next / previous camera within 5 min
+\item \textbf{Timestamp co-visibility} -- same car on overlapping cameras
+\item \textbf{Timeline de-duplication} -- one clip per instant
+\end{itemize}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Dataset -- Overview \clo{CLO1 -- Data Representation}}
+\small
+\begin{columns}[T]
+\begin{column}{0.48\textwidth}
+\begin{block}{Our campus footage}
+\begin{itemize}
+\item 6 cameras: C11 (main gate) $\rightarrow$ C21 $\rightarrow$ C31 $\rightarrow$ C41 $\rightarrow$ C51 $\rightarrow$ C61
+\item About 2.3 GB of video, 720p--1440p
+\item Overlapping views: C11/C21 and C41/C51/C61
+\item 960p analysis copies for real-time AI on CPU
+\end{itemize}
+\end{block}
+\end{column}
+\begin{column}{0.48\textwidth}
+\begin{block}{Training data built from it}
+\begin{itemize}
+\item Detector: 1,635 frames, labelled by a YOLOv8x teacher (1280 px)
+\item Re-ID: 1,189 crops, 341 tracks, 257 vehicles (79 seen on 2+ cameras)
+\item + VeRi-776 public set (576 vehicles, multi-camera)
+\end{itemize}
+\end{block}
+\end{column}
+\end{columns}
+\end{frame}
+
+%==================== CLO2 ====================%
+\section{CLO2: System Integration \& Working Application}
+
+\begin{frame}{System Architecture \clo{CLO2 -- Working Application}}
+\centering
+\includegraphics[width=\linewidth, height=0.82\textheight,keepaspectratio]{Layerd_architecture.png}
+\end{frame}
+
+\begin{frame}{System Integration \clo{CLO2 -- Working Application}}
+\small
+\centering
+\begin{tikzpicture}[
+  box/.style={draw=primaryblue, very thick, rounded corners, fill=lightgray, align=center, minimum width=3.1cm, minimum height=1.1cm, font=\scriptsize},
+  arr/.style={->, very thick, accentorange}]
+\node[box] (cam) {6 cameras\\(video files / RTSP)};
+\node[box, right=1.1cm of cam] (eng) {Python AI engine\\YOLOv8 + DeepSORT\\ResNet-IBN Re-ID};
+\node[box, right=1.1cm of eng] (hub) {WebSocket hub\\(PHP, port 8090)};
+\node[box, right=1.1cm of hub] (ui) {Web dashboard\\(PHP + JS, port 8080)};
+\node[box, below=1.0cm of eng] (db) {SQLite database\\(vehicles, sightings, ...)};
+\node[box, below=1.0cm of hub] (job) {Journey worker\\FFmpeg + SMTP};
+\draw[arr] (cam) -- (eng);
+\draw[arr] (eng) -- node[above, font=\tiny]{frames + boxes} (hub);
+\draw[arr] (hub) -- (ui);
+\draw[arr] (eng) -- (db);
+\draw[arr] (db) -- (job);
+\draw[arr] (ui.south) |- node[below, pos=0.75, font=\tiny]{video request} (job.east);
+\end{tikzpicture}
+\vspace{0.6em}
+\begin{itemize}
+\setlength{\itemsep}{0pt}
+\item All settings in one \texttt{config.yaml} -- nothing hard-coded in the code
+\item Engine, hub and dashboard run as separate processes and talk over a local WebSocket
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Activity Diagram \clo{CLO2 -- Working Application}}
+\centering
+\includegraphics[width=\linewidth,height=0.82\textheight,keepaspectratio]{activity.png}
+\end{frame}
+
+\begin{frame}{System Context Diagram \clo{CLO2 -- Working Application}}
+\centering
+\includegraphics[width=\linewidth, height=0.82\textheight,keepaspectratio]{context.png}
+\end{frame}
+
+\begin{frame}{Working Application -- Modules Complete \clo{CLO2 -- Working Application}}
+\small
+\begin{columns}[T]
+\begin{column}{0.48\textwidth}
+\begin{itemize}
+\setlength{\itemsep}{2pt}
+\item[\cmark] \textbf{Detection:} YOLOv8n fine-tuned on our cameras (mAP@0.5 = 96\%)
+\item[\cmark] \textbf{Tracking:} DeepSORT + IoU re-link + duplicate-box removal
+\item[\cmark] \textbf{Re-ID:} ResNet50-IBN trained with an RNN (GRU)
+\item[\cmark] \textbf{Hand-off:} route C11 $\leftrightarrow$ C61 + timestamp merge
+\end{itemize}
+\end{column}
+\begin{column}{0.48\textwidth}
+\begin{itemize}
+\setlength{\itemsep}{2pt}
+\item[\cmark] \textbf{Camera switching:} score + hysteresis + overlap zones
+\item[\cmark] \textbf{Video stitching:} FFmpeg, one clip per instant
+\item[\cmark] \textbf{Email delivery:} SMTP with the journey video
+\item[\cmark] \textbf{Dashboard:} live grid, follow a vehicle, journey replay
+\item[\cmark] \textbf{Database:} SQLite, 24,835 vehicles / 122,140 sightings stored
+\end{itemize}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Dashboard -- Live View of All 6 Cameras \clo{CLO2 -- Working Application}}
+\centering
+\includegraphics[width=\linewidth, height=0.76\textheight,keepaspectratio]{ui_grid.png}
+\vspace{0.1em}
+
+\scriptsize The same white car is \textbf{VH-24883} on both C11 and C21 (cross-camera Re-ID). All cameras share one clock (08:00:00 at start).
+\end{frame}
+
+\begin{frame}{Dashboard -- Following One Vehicle \clo{CLO2 -- Working Application}}
+\centering
+\includegraphics[width=\linewidth, height=0.76\textheight,keepaspectratio]{ui_follow.png}
+\vspace{0.1em}
+
+\scriptsize Operator clicks a vehicle: the switching engine picks the best camera, and the side panel shows type, colour and the journey so far.
+\end{frame}
+
+\begin{frame}{Dashboard -- Journey Replay \clo{CLO2 -- Working Application}}
+\centering
+\includegraphics[width=\linewidth, height=0.76\textheight,keepaspectratio]{ui_replay.png}
+\vspace{0.1em}
+
+\scriptsize Recorded replay of VH-24852 (step 3 of 4, camera C41): C31 $\rightarrow$ C51 $\rightarrow$ C41 $\rightarrow$ C61, with the ID box drawn on the recorded video.
+\end{frame}
+
+\begin{frame}{Video Stitching -- Journey Video Output \clo{CLO2 -- Working Application}}
+\centering
+\includegraphics[width=\linewidth, height=0.62\textheight,keepaspectratio]{stitching_figure.png}
+
+\vspace{0.4em}
+\small
+\begin{columns}[T]
+\begin{column}{0.47\textwidth}
+\begin{itemize}
+\setlength{\itemsep}{1pt}
+\item Clips taken from the database (sightings), 1 s padding
+\item Sorted by time, one camera per instant (overlaps removed)
+\end{itemize}
+\end{column}
+\begin{column}{0.47\textwidth}
+\begin{itemize}
+\setlength{\itemsep}{1pt}
+\item FFmpeg joins them into one 1280$\times$720 MP4 with labels
+\item Result: \textbf{27 s video}, 4 cameras, sent by email
+\end{itemize}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Code Quality Standards \clo{CLO2 -- Coding Style}}
+\small
+\begin{columns}[T]
+\begin{column}{0.48\textwidth}
+\textbf{\cmark\ Variable naming (snake\_case):}\\
+\texttt{\scriptsize similarity\_threshold, route\_max\_seconds, camera\_score}
+
+\vspace{0.5em}
+\textbf{\cmark\ Modular structure:}\\
+\texttt{\scriptsize detector.py \quad tracker.py \quad matcher.py\\
+reid/extractor.py \quad switching.py\\
+stitcher.py \quad emailer.py \quad pipeline.py}
+\end{column}
+\begin{column}{0.48\textwidth}
+\textbf{\cmark\ No hard coding (config.yaml):}\\
+\texttt{\scriptsize detection.confidence: 0.50\\
+detection.nms\_iou: 0.40\\
+reid.similarity\_threshold: 0.64\\
+reid.route\_max\_seconds: 300\\
+cameras.clock\_start: "08:00:00"}
+
+\vspace{0.5em}
+\textbf{\cmark\ Comments explain every setting and rule}\\
+\texttt{\scriptsize \# measured on our cameras: ...}
+\end{column}
+\end{columns}
+\end{frame}
+
+%==================== CLO3 ====================%
+\section{CLO3: Testing \& Evaluation}
+
+\begin{frame}{Test Strategy \& Test Results \clo{CLO3 -- Test Case Writing}}
+\scriptsize
+\begin{columns}[T]
+\begin{column}{0.36\textwidth}
+\textbf{Standard:} IEEE 829 style test cases
+
+\vspace{0.4em}
+\textbf{Levels:}
+\begin{itemize}
+\setlength{\itemsep}{0pt}
+\item Unit: each module
+\item Integration: ID rule, hand-off
+\item Performance: speed targets
+\item System: live run on 6 cameras
+\end{itemize}
+
+\vspace{0.4em}
+\textbf{Tool:} pytest (10 test files)
+
+\vspace{0.4em}
+\textbf{Result:} \textcolor{checkgreen}{\textbf{60 / 61 passed}}\\
+1 expected failure: Re-ID 30 ms/crop needs a GPU
+\end{column}
+\begin{column}{0.60\textwidth}
+\renewcommand{\arraystretch}{1.1}
+\begin{tabular}{|l|l|c|c|}
+\hline
+\rowcolor{primaryblue}
+\textcolor{white}{\textbf{Module}} & \textcolor{white}{\textbf{Test IDs}} & \textcolor{white}{\textbf{Tests}} & \textcolor{white}{\textbf{Status}} \\
+\hline
+Vehicle Detection & TC-VD-01..05 & 5 & \pass \\
+\hline
+Camera Switching & TC-CS-01..05 & 7 & \pass \\
+\hline
+Re-ID Matching & TC-RI-01..05 & 6 & 5 \pass \\
+\hline
+ID rule (cosine) & -- & 8 & \pass \\
+\hline
+Camera hand-off & -- & 4 & \pass \\
+\hline
+Colour / type check & -- & 9 & \pass \\
+\hline
+Box following & -- & 2 & \pass \\
+\hline
+Stitching \& Email & TC-VE-01..05 & 5 & \pass \\
+\hline
+Database \& Jobs & TC-DB-01..07 & 7 & \pass \\
+\hline
+Config \& Tracking & TC-CF / TC-TR & 8 & \pass \\
+\hline
+\textbf{Total} & & \textbf{61} & \textbf{60 + 1 xfail} \\
+\hline
+\end{tabular}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Test Execution Results \clo{CLO3 -- Testing Outcomes}}
+\centering
+\includegraphics[width=\linewidth, height=0.74\textheight,keepaspectratio]{test_results.png}
+
+\scriptsize Run with \texttt{pytest} on the real project code, models and campus videos. The only expected failure is Re-ID speed (30 ms/crop needs a GPU).
+\end{frame}
+
+\begin{frame}{New Test Cases -- Database, Configuration \& Tracking \clo{CLO3 -- Test Case Writing}}
+\scriptsize
+\renewcommand{\arraystretch}{1.12}
+\centering
+\begin{tabular}{|l|p{5.2cm}|p{5.0cm}|c|}
+\hline
+\rowcolor{primaryblue}
+\textcolor{white}{\textbf{ID}} & \textcolor{white}{\textbf{Test case}} & \textcolor{white}{\textbf{Expected result}} & \textcolor{white}{\textbf{Result}} \\
+\hline
+TC-DB-01 & New database is created from schema.sql & All 8 tables exist, WAL mode on & \pass \\
+\hline
+TC-DB-02 & Global IDs VH-001, VH-002 created & Sequence increases; duplicate ID rejected & \pass \\
+\hline
+TC-DB-03 & Store a 2048-d feature vector & Read back unchanged & \pass \\
+\hline
+TC-DB-04 & Merge VH-002 into VH-001 & Clips + features moved, old ID not matched & \pass \\
+\hline
+TC-DB-05 & Request video for an old merged ID & Resolves VH-003 $\rightarrow$ VH-002 $\rightarrow$ VH-001 & \pass \\
+\hline
+TC-DB-06 & Collect journey clips & Time order, 1 s padding, long clip capped & \pass \\
+\hline
+TC-DB-07 & 4 workers claim 1 queued video request & Exactly one worker gets it & \pass \\
+\hline
+TC-CF-01..03 & Settings, 6 cameras, shared clock & No hard coding; C41 offset = 7 min 28 s & \pass \\
+\hline
+TC-TR-01..05 & Tracking in one camera & One ID per moving car; lost car removed & \pass \\
+\hline
+\end{tabular}
+\end{frame}
+
+\begin{frame}{Testing Outcomes Summary \clo{CLO3 -- Testing Outcomes}}
+\small
+\centering
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{|l|c|c|c|}
+\hline
+\rowcolor{primaryblue}
+\textcolor{white}{\textbf{Metric}} & \textcolor{white}{\textbf{Target}} & \textcolor{white}{\textbf{Achieved}} & \\
+\hline
+Detection precision (held-out frames) & $\geq$ 85\% & 94\% & \cmark \\
+\hline
+Detection recall (held-out frames) & $\geq$ 80\% & 87\% & \cmark \\
+\hline
+Detection mAP@0.5 & $\geq$ 85\% & 96\% & \cmark \\
+\hline
+Re-ID cross-camera rank-1 (4 crops) & $\geq$ 80\% & 91\% & \cmark \\
+\hline
+Automated test pass rate & $\geq$ 90\% & 98.4\% (60/61) & \cmark \\
+\hline
+Re-ID feature extraction time & $\leq$ 30 ms/crop & $\approx$ 1.2 s on CPU & \notmet \\
+\hline
+\end{tabular}
+
+\vspace{0.6em}
+\scriptsize Re-ID speed is the only target missed: it needs a GPU (the project machine is CPU-only).
+\end{frame}
+
+\begin{frame}{Model Results -- Vehicle Detector \clo{CLO3 -- Testing Outcomes}}
+\centering
+\includegraphics[width=\linewidth, height=0.70\textheight,keepaspectratio]{detector_results.png}
+
+\scriptsize Validation = last 15\% of every camera's video (never trained on), 925 vehicles. Missed vehicles: 287 $\rightarrow$ 117.
+\end{frame}
+
+\begin{frame}{Model Results -- Re-Identification \clo{CLO3 -- Testing Outcomes}}
+\centering
+\includegraphics[width=\linewidth, height=0.70\textheight,keepaspectratio]{reid_results.png}
+
+\scriptsize Training with the RNN improved the ResNet; the plain GRU head is kept off (worse with 1--2 crops).
+\end{frame}
+
+%==================== CLO4 ====================%
+\section{CLO4: Project Demonstration}
+
+\begin{frame}{Live System Demonstration \clo{CLO4 -- Project Demonstration}}
+\centering
+\vspace{2em}
+{\Huge \textcolor{primaryblue}{LIVE DEMO}}
+
+\vspace{1.5em}
+\small
+Dashboard: \texttt{http://127.0.0.1:8080} \quad -- \quad 6 cameras, follow a vehicle, journey replay, email
+\end{frame}
+
+\begin{frame}{Efficiency, Efficacy \& Goals \clo{CLO4 -- Efficiency / Goals Achieved}}
+\small
+\begin{columns}[T]
+\begin{column}{0.31\textwidth}
+\begin{block}{Efficiency (CPU only)}
+\scriptsize
+\begin{itemize}
+\setlength{\itemsep}{1pt}
+\item Detection: $\approx$ 175 ms/frame
+\item Re-ID: 1.2--1.6 s/crop
+\item AI checks: 0.4--1.4 per camera per s
+\item Live view: up to 30 fps
+\item Training on Kaggle T4 GPU
+\end{itemize}
+\end{block}
+\end{column}
+\begin{column}{0.31\textwidth}
+\begin{block}{Efficacy}
+\scriptsize
+\begin{itemize}
+\setlength{\itemsep}{1pt}
+\item Detection: P 94\%, R 87\%, mAP@0.5 96\%
+\item Re-ID rank-1: 68\% (1 crop), 77\% (2), 91\% (4)
+\item Far-away car rank-1: 43\% $\rightarrow$ 64\%
+\item Double boxes: 17 $\rightarrow$ 6 (NMS IoU 0.40)
+\end{itemize}
+\end{block}
+\end{column}
+\begin{column}{0.31\textwidth}
+\begin{block}{Goals Achieved}
+\scriptsize
+\begin{itemize}
+\setlength{\itemsep}{1pt}
+\item[\cmark] Multi-camera tracking
+\item[\cmark] Best-camera switching
+\item[\cmark] Journey video + email
+\item[\cmark] Live web dashboard
+\item[\cmark] 60/61 tests pass
+\end{itemize}
+\end{block}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Techniques, Algorithms \& Issues Resolved \clo{CLO4 -- Techniques / Issues}}
+\scriptsize
+\begin{columns}[T]
+\begin{column}{0.30\textwidth}
+\textbf{Algorithms used:}
+\begin{enumerate}
+\setlength{\itemsep}{1pt}
+\item YOLOv8n (fine-tuned)
+\item DeepSORT + IoU
+\item ResNet50-IBN + GRU
+\item Cosine similarity (0.64)
+\item Route + time gate
+\item Timestamp co-visibility
+\item Score + hysteresis
+\item FFmpeg stitching
+\end{enumerate}
+\end{column}
+\begin{column}{0.68\textwidth}
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{|p{3.4cm}|p{5.3cm}|}
+\hline
+\rowcolor{primaryblue}
+\textcolor{white}{\textbf{Challenge}} & \textcolor{white}{\textbf{Solution}} \\
+\hline
+One car, two boxes / two IDs & NMS IoU 0.40 + duplicate-track removal \\
+\hline
+Box appears late (small cars) & Detector re-trained on arrival frames \\
+\hline
+Front vs.\ rear $\rightarrow$ new ID & Route matching both ways, 5-min wait \\
+\hline
+Same car on C41/C51/C61 & Timestamp co-visibility ID merge \\
+\hline
+Camera clocks 7 min apart & Shared 08:00:00 clock, old stamps covered \\
+\hline
+Weak Re-ID on far cars & ResNet trained end-to-end with a GRU \\
+\hline
+CPU-only machine & GPU training on Kaggle, 960p analysis copies \\
+\hline
+\end{tabular}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Results, Methodology \& Comparison \clo{CLO4 -- Results / Methodology / Comparison}}
+\scriptsize
+\begin{columns}[T]
+\begin{column}{0.48\textwidth}
+\begin{block}{Training methodology}
+\textbf{Detector:} YOLOv8x teacher (1280 px, TTA) labels 1,635 frames $\rightarrow$ YOLOv8n student, 640 px, 150 epochs, cosine LR, mosaic; validation = last 15\% of each camera.
+
+\vspace{0.3em}
+\textbf{Re-ID:} ResNet50-IBN (VeRi-776 weights) fine-tuned with triplet + ID loss (40 epochs), then trained end-to-end with a bidirectional GRU + attention over track sequences (4,000 steps, strong augmentation).
+
+\vspace{0.3em}
+\textbf{Metrics:} precision, recall, mAP, cross-camera rank-1 / mAP.
+\end{block}
+\end{column}
+\begin{column}{0.48\textwidth}
+\begin{block}{Comparison with literature}
+\begin{itemize}
+\setlength{\itemsep}{1pt}
+\item [3] YOLOv5x6 + ResNet-IBN on GPUs -- we use the same Re-ID family, real-time on a CPU
+\item [5],[6] camera link models -- our route + time gate and timestamp merge play the same role
+\item No reviewed paper does camera switching, journey video or email -- our additions
+\end{itemize}
+\end{block}
+\end{column}
+\end{columns}
+\end{frame}
+
+% Timeline image made by make_timeline.py (edit and re-run it to change the schedule).
+\begin{frame}{Project Timeline \clo{CLO4 -- Project Demonstration}}
+\centering
+\includegraphics[width=0.92\textwidth,height=0.78\textheight,keepaspectratio]{timeline.png}
+\end{frame}
+
+%==================== CLO5 ====================%
+\section{CLO5: Project Management}
+
+\begin{frame}{Project Versions \& Deployment \clo{CLO5 -- Project Versions / Deployment}}
+\small
+\begin{columns}[T]
+\begin{column}{0.48\textwidth}
+\begin{block}{Version control \& model versions}
+\scriptsize
+\begin{itemize}
+\setlength{\itemsep}{1pt}
+\item GitHub: \texttt{github.com/Khushal404das/MCVT-system} (6 commits)
+\item Detector: COCO YOLOv8n $\rightarrow$ v1 (CPU, 4 epochs) $\rightarrow$ \textbf{v2} (Kaggle, 150 epochs)
+\item Re-ID: VeRi-776 weights $\rightarrow$ head $\rightarrow$ fine-tuned $\rightarrow$ \textbf{RNN-trained}
+\item Every switch keeps the previous model and a config backup
+\end{itemize}
+\end{block}
+\end{column}
+\begin{column}{0.48\textwidth}
+\begin{block}{Deployment}
+\scriptsize
+\begin{itemize}
+\setlength{\itemsep}{1pt}
+\item Windows PC, CPU only, 8 GB RAM
+\item Python AI engine (PyTorch, OpenCV, Ultralytics)
+\item PHP 8.2 web server (8080) + WebSocket hub (8090)
+\item SQLite database, FFmpeg, SMTP email
+\item One-click start: \texttt{start.bat}; all settings in \texttt{config.yaml}
+\item Training: Kaggle T4 GPU (detector, Re-ID, RNN)
+\end{itemize}
+\end{block}
+\end{column}
+\end{columns}
+\end{frame}
+
+%==================== CLO6 ====================%
+\section{CLO6: Team Contribution}
+
+% Fill in who did what.
+\begin{frame}{Team Contributions \clo{CLO6 -- Equal Contribution}}
+\small
+\begin{columns}[T]
+\begin{column}{0.47\textwidth}
+\begin{block}{Sami Ullah (22P-9323)}
+\begin{itemize}
+\item \fillin{task 1}
+\item \fillin{task 2}
+\item \fillin{task 3}
+\item \fillin{task 4}
+\end{itemize}
+\end{block}
+\end{column}
+\begin{column}{0.47\textwidth}
+\begin{block}{Khushal Das (22P-9341)}
+\begin{itemize}
+\item \fillin{task 1}
+\item \fillin{task 2}
+\item \fillin{task 3}
+\item \fillin{task 4}
+\end{itemize}
+\end{block}
+\end{column}
+\end{columns}
+\end{frame}
+
+%------------------ Future Work ------------------%
+\section{Future Work}
+
+\begin{frame}{Future Work}
+\begin{columns}[T]
+\begin{column}{0.47\textwidth}
+\begin{block}{Short-Term}
+\begin{itemize}
+\item GPU or quantised Re-ID ($\leq$ 30 ms per crop)
+\item Learn camera travel times automatically
+\item Night / low-light footage
+\end{itemize}
+\end{block}
+\end{column}
+\begin{column}{0.47\textwidth}
+\begin{block}{Long-Term}
+\begin{itemize}
+\item Live RTSP cameras across the campus
+\item Position calibration between overlapping cameras
+\item Licence-plate reading as extra evidence
+\end{itemize}
+\end{block}
+\end{column}
+\end{columns}
+\end{frame}
+
+
+%------------------ Thank You ------------------%
+\begin{frame}
+\centering
+\Huge \textcolor{primaryblue}{Q \& A}
+
+\vspace{1.5cm}
+
+\Large Thank You!
+\end{frame}
+
+\end{document}
