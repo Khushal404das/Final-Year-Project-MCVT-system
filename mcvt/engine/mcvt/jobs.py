@@ -9,10 +9,9 @@ from __future__ import annotations
 import logging
 import threading
 import time
-from datetime import datetime
 from pathlib import Path
 
-from . import logbus
+from . import email_template, logbus
 from .emailer import EmailService
 from .stitcher import Clip, VideoStitcher
 
@@ -42,9 +41,11 @@ def collect_clips(db, gid: str, padding: float, max_clip: float) -> list[Clip]:
         end_ts = r["end_ts"] + padding
         if max_clip and end_ts - start_ts > max_clip:
             end_ts = start_ts + max_clip
+        keys = r.keys() if hasattr(r, "keys") else ()
+        clock = r["start_clock"] if "start_clock" in keys else None
         clips.append(Clip(path=r["source"], camera_id=r["camera_id"], start_ts=start_ts, end_ts=end_ts,
                           source_start=start_off, width=r["width"] or 0, height=r["height"] or 0,
-                          score=r["best_score"] or 0.0))
+                          score=r["best_score"] or 0.0, clock_start=None if clock is None else clock - lead))
     return clips
 
 
@@ -54,6 +55,36 @@ class JourneyWorker(threading.Thread):
         self.cfg, self.db, self.bridge, self.stop_event = cfg, db, bridge, stop_event
         self.out_dir = cfg.path("paths.storage") / "journeys"
         self.out_dir.mkdir(parents=True, exist_ok=True)
+
+    def _journey_email(self, job_id: int, gid: str, result, video: Path, mail: EmailService):
+        """Details for the journey email: camera visits on the shared clock, vehicle, thumbnail."""
+        stops: list[email_template.Stop] = []
+        for seg in result.segments:  # consecutive pieces of one camera make one visit
+            end = None if seg.clock_start is None else seg.clock_start + seg.duration
+            if stops and stops[-1].camera == seg.clip.camera_id:
+                stops[-1].seconds += seg.duration
+                stops[-1].clock_to = end if end is not None else stops[-1].clock_to
+            else:
+                stops.append(email_template.Stop(seg.clip.camera_id, seg.duration, seg.clock_start, end))
+        v = self.db.one("SELECT vclass, color, thumb_path FROM vehicles WHERE gid=?", (gid,)) or {}
+        images = []
+        thumb = v["thumb_path"] if v else None
+        if thumb:
+            p = self.cfg.path("paths.storage") / thumb
+            if p.is_file() and p.stat().st_size < 2_000_000:
+                images.append(("vehicle-thumb", p.read_bytes(), "jpeg" if p.suffix.lower() in (".jpg", ".jpeg") else "png"))
+        try:
+            names = {s.id: s.name for s in self.cfg.camera_specs()}
+        except Exception:  # names are only decoration
+            names = {}
+        size_mb = video.stat().st_size / 1048576
+        limit_mb = mail.max_bytes / 1048576
+        journey = email_template.Journey(
+            gid=gid, stops=stops, duration=result.duration, segments=len(result.segments), request_id=job_id,
+            vtype=v["vclass"] if v else None, color=v["color"] if v else None, video_name=video.name,
+            video_mb=size_mb, attached=size_mb <= limit_mb, limit_mb=limit_mb, has_thumb=bool(images),
+            camera_names=names)
+        return journey, images
 
     def _status(self, job_id: int, gid: str, status: str, message: str, output: str | None = None) -> None:
         self.db.update_job(job_id, status, message, output)
@@ -117,16 +148,13 @@ class JourneyWorker(threading.Thread):
         self._status(job_id, gid, "sending", f"Video ready, emailing it to {recipient}", rel)
         mail = EmailService.from_config(cfg)
         mail.recipient = recipient
-        mail.attachVideo(out)
-        first = min(s.start_ts for s in result.segments)
-        last = max(s.end_ts for s in result.segments)
-        body = (f"Journey video for vehicle {gid}.\n\n"
-                f"Cameras (in order): {cams}\n"
-                f"From {datetime.fromtimestamp(first):%Y-%m-%d %H:%M:%S} to {datetime.fromtimestamp(last):%H:%M:%S}\n"
-                f"Length: {result.duration:.0f} seconds, {len(result.segments)} segment(s).\n\n"
-                f"Sent automatically by the MCVT multi-camera vehicle tracking system.")
-        subject = str(cfg.get("email.subject", "MCVT journey video for vehicle {gid}")).format(gid=gid)
-        if mail.sendEmail(subject=subject, body=body):
+        journey, images = self._journey_email(job_id, gid, result, out, mail)
+        if journey.attached:
+            mail.attachVideo(out)
+        sent = mail.sendEmail(subject=email_template.subject(journey, cfg.get("email.subject")),
+                              body=email_template.text(journey), html=email_template.html(journey),
+                              inline_images=images)
+        if sent:
             self._status(job_id, gid, "sent", f"Emailed to {recipient} ({result.duration:.0f} s video).", rel)
             logbus.info("email", f"Journey video for {gid} was emailed to {recipient}.")
         else:

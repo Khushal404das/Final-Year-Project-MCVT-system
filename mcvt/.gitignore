@@ -11,3 +11,6 @@ engine/models/*.npz
 # config backups and local tool folders
 config.before_*.yaml
 .claude/
+# Docker: secrets and local model weights
+docker/.env
+models-host/

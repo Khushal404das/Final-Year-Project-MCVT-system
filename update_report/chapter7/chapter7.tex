@@ -1,0 +1,208 @@
+\chapter{Vehicle Detection Module\label{ch:detection}}
+
+\section{Overview}
+
+Everything in the pipeline starts with the detector. A vehicle that is not
+detected cannot be tracked, cannot be re-identified and does not appear in the
+operator's view, so detection errors propagate through every later stage. This
+chapter describes the detector we used, why the pretrained model was not good
+enough for our cameras, how we fine-tuned it without labelling any images by hand,
+and how we chose the overlap limit for removing duplicate boxes.
+
+\section{Model Architecture}
+
+We use YOLOv8n \cite{jocher2023yolov8}, the smallest model of the YOLOv8 family.
+Like the other YOLO models \cite{redmon2016yolo} it is a one-stage detector: a
+convolutional backbone extracts features at several scales, a neck combines them,
+and an anchor-free head predicts, for every location, whether there is an object,
+its box and its class. One forward pass at 640$\times$640 pixels finds every object
+in the frame. The ``n'' (nano) version has about 3.2 million parameters, which is
+what makes it usable on a laptop CPU. Larger models found more vehicles in our
+early tests, but YOLOv8s already doubled the processing time, and at six cameras
+that was not affordable.
+
+The model comes pretrained on COCO \cite{lin2014coco}. We keep only four of its
+classes, car, motorcycle, bus and truck (FR-VD-02), and accept a box when its
+confidence is at least 0.50. The SRS specified 0.60, but on our 1440p cameras
+distant and partly hidden cars often scored between 0.50 and 0.60, and lowering the
+threshold recovered them without a visible increase in false boxes. Boxes smaller
+than 0.03\% of the frame are dropped, because a box of a few pixels is almost always
+noise. Frames of several cameras are passed to the model as one batch (FR-VD-05).
+
+\section{Why the Pretrained Model Was Not Enough}
+
+Our cameras are mounted high and look down over wide areas. In the car-park
+cameras a car that enters at the far end of the view is twenty to thirty pixels
+tall. COCO contains relatively few vehicles at this size and angle, and the stock
+model simply did not see many of them. In the running system this looked like a
+box that appeared only when the car was already halfway across the view, which
+also meant the tracker and the ReID model had fewer frames to work with.
+
+Drawing boxes by hand on enough frames to retrain the model was not realistic for
+two people. Instead we used a teacher--student scheme, related to knowledge
+distillation \cite{hinton2015distilling}: a large, slow but accurate model labels
+the frames, and the small, fast model is trained on those labels. The large model
+is far too slow to run live, but it only has to run once, offline.
+
+\section{First Version: Fine-Tuning on the CPU}
+
+The first attempt ran entirely on our laptop. YOLOv8m, run at a high resolution,
+labelled frames sampled from every camera, and YOLOv8n was fine-tuned on them. On
+held-out frames this model found 84\% of the vehicles that the teacher found,
+against 36\% for the stock YOLOv8n, at the same speed. This was a large
+improvement, but training on the CPU was slow enough that we could only afford a
+few epochs, and the frames were sampled across the whole videos, so most of them
+showed parked cars rather than the moment a car comes into view.
+
+\section{Second Version: Mining the Hard Frames}
+
+For the second version we changed which frames to use. The database already knew,
+from earlier runs, when each moving vehicle had first been detected on each camera.
+The moments just \emph{before} that first detection are exactly the frames where
+the vehicle was already in view but was missed. We therefore exported 1,635 frames
+from the six cameras, chosen as follows:
+
+\begin{itemize}
+	\item 70\% around vehicle arrivals: at the moment of the first detection, and
+	0.5 to 4 seconds before it;
+	\item 30\% spread evenly over each video, so that parked cars, empty scenes and
+	other lighting are also represented.
+\end{itemize}
+
+The frames were uploaded to Kaggle as a private data set, and the rest of the work
+ran on a Tesla T4 GPU. The teacher was the largest model, YOLOv8x, run at 1280
+pixels with test-time augmentation (the image is also processed flipped and
+rescaled, and the results are combined). Its COCO classes were mapped to our four
+classes and its boxes became the training labels. To measure the result honestly,
+the last 15\% of each camera's video was kept aside as a validation set and never
+used for training. Table~\ref{tab:det-train} lists the training settings.
+
+\begin{table}[!htbp]
+	\centering
+	\small
+	\caption{Training configuration of the second detector.}
+	\label{tab:det-train}
+	\begin{tabular}{|l|l|}
+		\hline
+		\textbf{Setting} & \textbf{Value}\\ \hline
+		Training frames & 1,635 from six cameras (last 15\% of each video held out)\\ \hline
+		Teacher & YOLOv8x, 1280 px, test-time augmentation, confidence 0.35\\ \hline
+		Student & YOLOv8n, starting from COCO weights\\ \hline
+		Image size & 640 px (the size used live)\\ \hline
+		Epochs & 150 (early stopping patience 40)\\ \hline
+		Batch size & 32\\ \hline
+		Learning rate schedule & Cosine\\ \hline
+		Augmentation & Mosaic (off for the last 15 epochs), scale, horizontal flip, brightness\\ \hline
+		Hardware & NVIDIA Tesla T4 on Kaggle\\ \hline
+	\end{tabular}
+\end{table}
+
+\section{Detection Results}
+
+Both the first and the second detector were scored on the held-out frames at the
+settings used live (confidence 0.50, 640 pixels). A detection counts as correct
+when its IoU with a teacher box is at least 0.5. ``Small'' vehicles are those less
+than 40 pixels tall, and ``arriving'' frames are the ones taken around the moment a
+vehicle comes into view.
+
+\begin{table}[!htbp]
+	\centering
+	\small
+	\caption[Detector before and after the second fine-tuning.]{Detector before and after the second fine-tuning (held-out frames).}
+	\label{tab:det-results}
+	\begin{tabular}{|l|c|c|}
+		\hline
+		\textbf{Measure} & \textbf{First version (CPU)} & \textbf{Second version (T4)}\\ \hline
+		Recall & 69\% & 87\%\\ \hline
+		Recall, small vehicles ($<$ 40 px) & 60\% & 82\%\\ \hline
+		Recall, arriving vehicles & 64\% & 81\%\\ \hline
+		Precision & 91\% & 94\%\\ \hline
+		mAP@0.5 & 0.77 & 0.96\\ \hline
+		mAP@0.5:0.95 & 0.53 & 0.82\\ \hline
+		Missed vehicles (out of 925) & 287 & 117\\ \hline
+	\end{tabular}
+\end{table}
+
+\begin{figure}[!htbp]
+	\centering
+	\includegraphics[width=\textwidth]{ThesisFigs/detector_results}
+	\caption{Detector results on the held-out frames of our six cameras.}
+	\label{fig:det-results}
+\end{figure}
+
+The improvement is largest exactly where we aimed it: small vehicles and vehicles
+that are just arriving. The number of missed vehicles fell from 287 to 117 of 925,
+and precision went up rather than down. Because the student is still YOLOv8n at 640
+pixels, the speed on the laptop did not change (about 180~ms per frame while the
+full system is running). In the live view the difference is that a car
+gets its box while it is still small at the far end of the car park, instead of
+halfway across it.
+
+\section{Removing Duplicate Boxes}\label{sec:nms}
+
+A detector often draws two boxes on one vehicle, for example one labelled ``car''
+and one labelled ``truck'' for a pickup, or two boxes of slightly different size.
+Non-maximum suppression removes them: of two boxes whose overlap reaches a chosen
+IoU limit, only the more confident box is kept, where
+\begin{equation}
+	\mathrm{IoU}(A, B) = \frac{|A \cap B|}{|A \cup B|}.
+\end{equation}
+We run NMS across classes, so that a car box and a truck box on the same vehicle
+also count as duplicates. Every double box that survives becomes a second track
+and, very often, a second vehicle ID, so we measured the effect of the limit on 90
+frames of our cameras containing 402 vehicles, using YOLOv8m at 1280 pixels as the
+reference (Table~\ref{tab:nms}).
+
+\begin{table}[!htbp]
+	\centering
+	\small
+	\caption{Effect of the NMS IoU limit (90 frames, 402 vehicles).}
+	\label{tab:nms}
+	\begin{tabular}{|l|c|c|}
+		\hline
+		\textbf{IoU limit} & \textbf{Double boxes} & \textbf{Recall}\\ \hline
+		0.70 (YOLO default) & 17 & 96.5\%\\ \hline
+		0.60 & 17 & 96.5\%\\ \hline
+		0.50 & 15 & 96.5\%\\ \hline
+		0.45 & 15 & 96.5\%\\ \hline
+		\textbf{0.40 (chosen)} & \textbf{6} & \textbf{96.3\%}\\ \hline
+		0.30 & 5 & 95.3\%\\ \hline
+	\end{tabular}
+\end{table}
+
+At 0.40 the double boxes drop from 17 to 6 while only one of the 402 vehicles is
+lost. Going further to 0.30 removes one more double box but starts merging cars
+that really are next to each other.
+
+\subsection{Scene-aware NMS}
+
+One number for the whole frame still made two kinds of mistakes, and both come from
+the geometry of a camera that looks down at a car park:
+
+\begin{itemize}
+	\item Far away, near the top of the frame, cars are drawn small and packed
+	together, so two \emph{different} cars overlap much more than two cars near the
+	camera. A single limit either merged distant cars or left duplicates near the
+	camera.
+	\item The detector sometimes drew one large box around two or three parked cars.
+	This box overlaps each of the real boxes only partly, so NMS did not remove it.
+\end{itemize}
+
+We therefore made the limit depend on where the boxes are and on the background.
+The camera's background model (Section~\ref{sec:moving}) tells whether a box is
+moving or part of the background. Two moving boxes use the base limit of 0.40,
+which rises towards the top of the frame for distant vehicles. A moving box over a
+parked one counts as one vehicle only when the two are almost identical (IoU 0.75),
+because a car driving past a parked car is two cars. A box that contains two or
+more other vehicle boxes for at least 80\% of their area is removed as a multi-car
+box. YOLO's own NMS is then run only at a high limit (0.85), so that the final
+decision is ours.
+
+\section{Limitations}
+
+The detector still misses about one vehicle in eight on the held-out frames. Its labels came from another model, so it can only
+become as good as the teacher, and the teacher makes mistakes of its own. The evaluation also uses the teacher's boxes as
+ground truth, so the numbers measure how close the student comes to the teacher
+rather than to a human annotator. Finally, all recordings are daytime footage from
+one morning; night-time and rain were not tested beyond the low-light test case in
+Chapter~\ref{ch:testing}.

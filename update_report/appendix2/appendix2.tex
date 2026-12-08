@@ -1,0 +1,70 @@
+% ---------------------------------------------------------------------------
+% NOTE TO THE AUTHORS: the Student's Declaration at the front of this thesis
+% states that every use of generative AI is listed here with its prompts.
+% Check every row below against how you actually used AI tools, add any other
+% tools you used (for example Grammarly or ChatGPT), and correct the
+% page numbers after the final compile.
+% ---------------------------------------------------------------------------
+\chapter{AI Tools Usage Declaration\label{app:ai}}
+
+In line with the Student's Declaration at the beginning of this thesis, this appendix
+lists the generative AI tools that were used during the project and the preparation of
+this report, with the product name, manufacturer, version, purpose and the parts of the
+work where each was applied.
+
+\section{AI Tools Used}
+
+\begin{table}[!htbp]
+	\centering
+	\small
+	\caption{AI tools used in the project and in this report.}
+	\label{tab:ai-tools}
+	\begin{tabular}{|p{2.6cm}|p{2.0cm}|p{2.4cm}|p{4.0cm}|p{2.4cm}|}
+		\hline
+		\textbf{Tool} & \textbf{Manufacturer} & \textbf{Version} & \textbf{Purpose} & \textbf{Applied in}\\ \hline
+		Claude, used through the Claude Code desktop application & Anthropic & Claude Opus 5.5 (2026) &
+		Programming assistance: debugging, implementing and tuning parts of the engine, the
+		training scripts and the tests, under the authors' direction &
+		Source code (Chapters 7--11 describe this code)\\ \hline
+		Claude, used through the Claude Code desktop application & Anthropic & Claude Opus 5.5 (2026) &
+		Drafting the text of this report from the authors' project files (SRS, test cases,
+		configuration notes, results and code), and LaTeX formatting &
+		All chapters and appendices\\ \hline
+	\end{tabular}
+\end{table}
+
+\section{Declaration of Responsibility}
+
+The authors take full responsibility for the selection, application and interpretation
+of all AI-assisted content in this work. The project idea, the requirements, the design
+diagrams, the data set, the decisions about what to build and how to evaluate it, and
+the acceptance of every result are the authors' own. All AI-assisted code was run and
+tested by the authors, and every number reported in this thesis comes from the
+project's own measurements, training logs and test runs. The report text drafted with
+AI assistance was reviewed, corrected and edited by the authors before submission.
+
+\section{Prompt Log}
+
+Table~\ref{tab:prompts} lists representative prompts, in the authors' own words, and
+where the resulting work appears.
+
+{\small
+\begin{longtable}{|p{0.6cm}|p{2.0cm}|p{7.6cm}|p{3.2cm}|}
+	\caption{Representative prompt log.}\label{tab:prompts}\\
+	\hline
+	\textbf{No.} & \textbf{Tool} & \textbf{Prompt (summary or quotation)} & \textbf{Applied in}\\ \hline
+	\endfirsthead
+	\hline
+	\textbf{No.} & \textbf{Tool} & \textbf{Prompt (summary or quotation)} & \textbf{Applied in}\\ \hline
+	\endhead
+	\endfoot
+	1 & Claude & ``Detection is not accurate when the vehicle passes \ldots\ fine-tune the pretrained model on our dataset'' & Chapter~\ref{ch:detection}, p.~\pageref{ch:detection}\\ \hline
+	2 & Claude & ``For detection use the IoU'' and ``use the IoU in runtime to detect and match that vehicle'' & Sections~\ref{sec:nms} and \ref{sec:relink}, pp.~\pageref{sec:nms}, \pageref{sec:relink}\\ \hline
+	3 & Claude & ``Sometimes the model assigns two IDs to the same car \ldots\ use cosine similarity, ReID and feature detection'' & Chapters~\ref{ch:tracking-reid} and \ref{ch:crosscam}\\ \hline
+	4 & Claude & ``When one vehicle enters from the gate, track that vehicle across all the cameras C11 to C61'' & Chapter~\ref{ch:crosscam}, p.~\pageref{ch:crosscam}\\ \hline
+	5 & Claude & ``If a vehicle enters, wait for it to come into the next camera for some time; do not directly discard it'' & Chapter~\ref{ch:crosscam}\\ \hline
+	6 & Claude & ``Start the new timestamp on all the cameras from 08:00:00'' & Section~\ref{sec:clock}, p.~\pageref{sec:clock}\\ \hline
+	7 & Claude & ``What if we do this project with an RNN?'' and ``ok, use the RNN too'' & Section~\ref{sec:rnn}, p.~\pageref{sec:rnn}\\ \hline
+	8 & Claude & ``Make the full report in LaTeX, using our template and a senior group's report as a sample'' & All chapters\\ \hline
+\end{longtable}
+}

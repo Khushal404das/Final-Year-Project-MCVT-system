@@ -1,0 +1,28 @@
+# Run MCVT next to the university MediaMTX server, without changing it:
+#   1. cp docker/.env.example docker/.env  and fill it in
+#   2. put the ReID weights (mcvt_reid_e2e.pth, veri_sbs_R50-ibn.pth) in ./models-host/ (yolov8n_mcvt_v2.pt is already in the image)
+#   3. docker compose --env-file docker/.env up -d --build
+# The container joins MediaMTX's existing Docker network and reads the cameras over
+# internal RTSP (mediamtx_nuces_cctv:8554), authenticated by the NUtomate token.
+services:
+  mcvt:
+    build: .
+    container_name: mcvt_vision_mixer
+    restart: unless-stopped
+    env_file: docker/.env
+    ports:
+      - "${MCVT_WEB_PORT:-8091}:8081"
+      - "${MCVT_WS_PORT:-8092}:8090"
+    volumes:
+      - mcvt_storage:/app/storage                 # database, thumbnails, journey videos
+      - ./models-host:/app/engine/models-host:ro # extra ReID weights (keeps baked-in yolov8n_mcvt_v2.pt intact)
+    networks:
+      - mediamtx
+
+networks:
+  mediamtx:
+    external: true
+    name: ${MEDIAMTX_NETWORK:?set MEDIAMTX_NETWORK in docker/.env}
+
+volumes:
+  mcvt_storage:

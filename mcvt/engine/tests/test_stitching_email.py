@@ -185,3 +185,94 @@ def test_tc_ve_05_email_failure_on_invalid_credentials(smtp_server, journey_vide
     assert svc.sendEmail("recipient@example.com") is False  # no exception escapes
     assert "SMTP login failed" in svc.last_error
     assert smtp_server.messages == []
+
+
+# ------------------------------------------------------------ email account setup
+def _cfg(root: Path, port: int):
+    from mcvt.config import Config
+    return Config({"email": {"host": "127.0.0.1", "port": port, "security": "none", "max_attachment_mb": 1}}, root)
+
+
+def test_email_account_is_read_from_env_on_every_send(tmp_path, smtp_server, journey_video, monkeypatch):
+    for k in ("SMTP_HOST", "SMTP_PORT", "SMTP_USER", "SMTP_PASSWORD", "SMTP_SECURITY", "SMTP_SENDER"):
+        monkeypatch.delenv(k, raising=False)
+    cfg = _cfg(tmp_path, smtp_server.server_address[1])
+    assert not EmailService.from_config(cfg).configured                  # no .env yet
+    (tmp_path / ".env").write_text("ENGINE_TOKEN=abc\nSMTP_USER=operator@example.com\n"
+                                   "SMTP_PASSWORD=app-password\n", encoding="utf-8")
+    svc = EmailService.from_config(cfg)                                    # saved later: used at once
+    assert svc.configured and svc.username == "operator@example.com"
+    svc.attachVideo(journey_video)
+    assert svc.sendEmail("recipient@example.com") is True
+    assert len(smtp_server.messages) == 1
+
+
+def test_email_not_set_up_gives_clear_message(tmp_path, journey_video, monkeypatch):
+    for k in ("SMTP_USER", "SMTP_PASSWORD"):
+        monkeypatch.delenv(k, raising=False)
+    svc = EmailService.from_config(_cfg(tmp_path, 1))
+    svc.attachVideo(journey_video)
+    assert svc.sendEmail("recipient@example.com") is False
+    assert "email_setup.py" in svc.last_error
+
+
+def test_too_large_video_is_emailed_without_attachment(tmp_path, smtp_server):
+    big = tmp_path / "big_journey.mp4"
+    big.write_bytes(b"\0" * (1024 * 1024 + 10))                            # just over the 1 MB limit
+    svc = EmailService("127.0.0.1", smtp_server.server_address[1], "operator@example.com", "app-password",
+                       security="none", max_attachment_mb=1)
+    svc.attachVideo(big)
+    assert svc.sendEmail("recipient@example.com", body="Journey video.") is True
+    msg = message_from_bytes(smtp_server.messages[0])
+    assert not [p for p in msg.walk() if p.get_filename()]
+    assert "Requests tab" in msg.get_payload()
+
+
+def test_setup_script_keeps_other_env_lines(tmp_path):
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("email_setup", Path(__file__).parents[1] / "email_setup.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    env = tmp_path / ".env"
+    env.write_text("# secrets\nENGINE_TOKEN=keep-me\nSMTP_USER=old@example.com\n", encoding="utf-8")
+    mod.write_env(env, {"SMTP_USER": "new@example.com", "SMTP_PASSWORD": "pw"})
+    text = env.read_text(encoding="utf-8")
+    assert "ENGINE_TOKEN=keep-me" in text and "# secrets" in text
+    assert "SMTP_USER=new@example.com" in text and "old@example.com" not in text
+    assert "SMTP_PASSWORD=pw" in text
+
+
+def test_cut_from_middle_of_video_keeps_full_length(tmp_path):
+    """A segment that starts far from a keyframe, with the camera label on, still has its full length
+    (FFmpeg 9 cut such segments to a fraction of a second with an input-side seek)."""
+    src = tmp_path / "long.mp4"
+    subprocess.run([find_ffmpeg(), "-y", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc=s=640x360:r=15:d=30",
+                    "-c:v", "libx264", "-g", "450", "-pix_fmt", "yuv420p", str(src)], check=True)  # one keyframe
+    st = VideoStitcher(width=640, height=360, fps=15, crf=30, min_segment=0.2, label=True)
+    st.addClip(Clip(str(src), "C11", 100.0, 104.0, 17.5, 640, 360))
+    res = st.stitch(tmp_path / "out.mp4")
+    assert res.ok, res.message
+    duration, _ = video_info(res.output)
+    assert abs(duration - 4.0) <= 0.5
+
+
+def test_journey_email_has_html_text_thumbnail_and_video(smtp_server, journey_video):
+    from mcvt import email_template as tpl
+    j = tpl.Journey(gid="VH-001", stops=[tpl.Stop("C21", 4.0, 28933.0, 28937.0), tpl.Stop("C11", 6.0, 28950.0, 28956.0)],
+                    duration=10.0, segments=3, request_id=12, vtype="car", color="white",
+                    video_name=journey_video.name, video_mb=0.1, has_thumb=True)
+    assert tpl.subject(j, "MCVT journey video: {gid} ({route}, {duration})") == \
+        "MCVT journey video: VH-001 (C21 → C11, 10 s)"
+    svc = EmailService("127.0.0.1", smtp_server.server_address[1], "operator@example.com", "app-password",
+                       security="none")
+    svc.attachVideo(journey_video)
+    thumb = cv2.imencode(".jpg", np.full((40, 60, 3), 200, np.uint8))[1].tobytes()
+    assert svc.sendEmail("recipient@example.com", subject=tpl.subject(j), body=tpl.text(j), html=tpl.html(j),
+                         inline_images=[("vehicle-thumb", thumb, "jpeg")]) is True
+    msg = message_from_bytes(smtp_server.messages[0])
+    types = [p.get_content_type() for p in msg.walk()]
+    assert {"text/plain", "text/html", "image/jpeg", "video/mp4"} <= set(types)
+    html = next(p for p in msg.walk() if p.get_content_type() == "text/html").get_payload(decode=True).decode()
+    assert "Journey video ready" in html and "cid:vehicle-thumb" in html and "08:02:13" in html
+    img = next(p for p in msg.walk() if p.get_content_type() == "image/jpeg")
+    assert img["Content-ID"] == "<vehicle-thumb>"

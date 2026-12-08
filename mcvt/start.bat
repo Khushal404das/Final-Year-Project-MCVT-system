@@ -38,6 +38,6 @@ REM prepare_streams.py only converts videos that were not converted before.
 start "MCVT AI engine" cmd /k ""%PY%" engine\prepare_streams.py && "%PY%" engine\run_engine.py"
 
 ping -n 5 127.0.0.1 >nul
-start "" http://127.0.0.1:8080
-echo MCVT is starting: http://127.0.0.1:8080
+start "" http://127.0.0.1:8081
+echo MCVT is starting: http://127.0.0.1:8081
 endlocal

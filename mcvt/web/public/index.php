@@ -137,6 +137,13 @@ $user = App::requireUser();
             <div class="tracking-detail-item"><div class="label">Last seen</div><div class="value" id="tLast">–</div></div>
           </div>
           <div class="camera-path" id="tPath"></div>
+          <div class="cam-vis" id="tVisWrap">
+            <div class="journey-head">
+              <span class="sub-title">Camera visibility</span>
+              <span class="muted small" id="tVisInfo"></span>
+            </div>
+            <ul class="cam-vis-list" id="tVis"></ul>
+          </div>
           <div class="journey">
             <div class="journey-head">
               <span class="sub-title">Complete journey</span>

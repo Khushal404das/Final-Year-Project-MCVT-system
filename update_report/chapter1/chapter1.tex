@@ -1,0 +1,150 @@
+\chapter{Introduction\label{ch:introduction}}
+
+\section{Background and Motivation}
+
+Our campus, like most offices and housing societies in Peshawar, is watched by
+a set of CCTV cameras. There is one at the main gate, one on the road behind the
+barrier, one along the entrance path and a few more over the car parks. Each of
+them records a small piece of the site. A car that comes in through the gate and
+parks at the far end of the campus is seen by all six cameras, one after the
+other, and for a few seconds by two of them at once.
+
+The cameras record all of this, but they do not understand any of it. If the
+security office wants to follow that car, a guard has to watch a grid of six
+small feeds and keep guessing which one the car will appear in next. If someone
+asks the next day for a video of where the car went, the guard has to open six
+recordings, find the car in each one, note the times and then cut the pieces
+together with a video editor. Done by hand, this takes so long that in practice
+it is only done when something serious has already happened.
+
+Computer vision has made most parts of this problem solvable. A detector such as
+YOLO \cite{redmon2016yolo, jocher2023yolov8} can find every vehicle in a frame in a
+fraction of a second. A tracker such as DeepSORT \cite{wojke2017deepsort} can keep
+a stable number on each vehicle while it stays in one camera. Re-identification
+(ReID) networks can turn a picture of a vehicle into a vector of numbers so that
+two pictures of the same vehicle, taken by different cameras, end up close to
+each other \cite{he2020fastreid}. What was missing for our use case was a system
+that puts these pieces together and then does something useful with the result
+for the person sitting in the control room.
+
+The idea we started from comes from television. In a live broadcast, a vision
+mixer is the person (or the machine) that decides which camera goes on air. When
+the ball moves to the other side of the ground, the mixer cuts to the camera that
+shows it best. We wanted the same behaviour for a surveillance network: the
+operator points at a vehicle once, and the system keeps cutting to the right
+camera as the vehicle moves, then hands over one clean video of the whole
+journey when it is asked for. That is why the project is called an
+\emph{agent-based vision mixer}.
+
+\begin{figure}[!htbp]
+	\centering
+	\includegraphics[width=\textwidth]{ThesisFigs/camera_grid}
+	\caption{The six campus cameras used in this project (C11 to C61), all shown at
+	the same moment on the shared clock.}
+	\label{fig:camera-grid}
+\end{figure}
+
+\section{Problem Statement}
+
+The difficult part of this project is not detection. It is deciding that two
+sightings in two different cameras are the same vehicle. Three things make this
+hard on our campus:
+
+\begin{itemize}
+	\item \textbf{The view changes completely.} A car that drives towards the gate
+	camera shows its front. Fifteen seconds later the next camera sees its back.
+	To a ReID network these two pictures can look less alike than two different
+	white cars seen from the same side.
+	\item \textbf{Distance and resolution.} Three of our cameras record at 720p and
+	three at 1440p, and in the car-park cameras a car entering the far end of the
+	view is only twenty or thirty pixels tall.
+	\item \textbf{Look-alike cars.} A university car park is full of white and silver
+	sedans of the same few models. Appearance alone cannot always tell them apart.
+\end{itemize}
+
+On top of this, the system had to run on the hardware we actually had: a laptop
+with an Intel Core i7-8650U processor, 8 GB of RAM and no graphics card. The
+requirements we wrote in the SRS assumed a GPU. A large part of the engineering
+in this project went into making the pipeline usable without one.
+
+Put in one sentence, the problem is: \emph{given the video of several fixed
+cameras, give every vehicle one identity across all of them, keep the best view
+of a chosen vehicle on screen while it moves, and produce a single video of its
+journey on request, on ordinary hardware and without hand-labelled training data
+from these cameras.}
+
+\section{Objectives}
+
+We set the following objectives at the start of FYP-I and refined them during
+FYP-II:
+
+\begin{enumerate}
+	\item \textbf{Detection.} Detect cars, motorcycles, buses and trucks in all
+	camera streams, including small vehicles far from the camera.
+	\item \textbf{Tracking.} Give each vehicle a stable local track number inside
+	each camera and keep it through short occlusions.
+	\item \textbf{Re-identification.} Give each physical vehicle one global ID
+	(VH-\ldots) across all cameras and store its appearance features in a database
+	so that it can be recognised again later.
+	\item \textbf{Camera switching.} For a vehicle chosen by the operator, keep the
+	camera that sees it best on screen, without flickering between cameras.
+	\item \textbf{Journey video.} Collect every clip of a vehicle, put them in time
+	order, remove repeated moments from overlapping cameras, stitch them into one
+	video and send it by email.
+	\item \textbf{Dashboard.} Give the operator a secure web interface for the live
+	view, the list of vehicles, journey replay and video requests.
+	\item \textbf{Adaptation without labels.} Improve the detection and ReID models
+	for our own cameras without drawing a single bounding box by hand.
+\end{enumerate}
+
+\section{Scope}
+
+The system works with existing cameras. It reads recorded video files or RTSP
+streams; installing, calibrating or networking cameras is not part of it. All
+development and testing was done on six recordings of our campus made on
+13 April 2026 from eight in the morning. The deep models were trained on Kaggle
+notebooks with an NVIDIA Tesla T4 GPU \cite{kaggle}, and the complete system runs
+on the CPU-only laptop described above.
+
+Some things are deliberately left out. The system does not read number plates,
+does not connect to any police or government database, and does not have a
+mobile application. It also does not estimate the real-world position of a
+vehicle, because our cameras are not calibrated to a common map. These are
+reasonable next steps and we come back to them in
+Chapter~\ref{ch:conclusions}.
+
+\section{Main Contributions}
+
+Looking back at the two semesters, the parts of this work we consider our own
+contributions are:
+
+\begin{itemize}
+	\item A complete working pipeline, from camera frames to an emailed journey
+	video, with a web dashboard on top.
+	\item A way of adapting both deep models to our cameras without manual
+	labels: a teacher--student scheme for the detector and automatically mined
+	tracklets for the ReID network.
+	\item Training the ReID network together with a recurrent network (GRU) over
+	the image sequence of each track, which made single and far-away crops easier
+	to match.
+	\item Identity rules that use where and when vehicles appear (overlap zones, the
+	driving route, learned drive times and a shared clock) for the cases where
+	appearance alone fails.
+	\item A camera switching agent that scores how well each camera sees a vehicle
+	and uses a Dynamic Bayesian Network with hysteresis to decide when to cut.
+\end{itemize}
+
+\section{Report Organization}
+
+Chapter~\ref{ch:lit-review} reviews the published work our design builds on.
+Chapter~\ref{ch:vision} describes the project vision, the stakeholders and the
+constraints. Chapter~\ref{ch:srs} summarises the software requirements and the
+design diagrams. Chapter~\ref{ch:method} explains how we worked over the two
+semesters. Chapter~\ref{ch:design} presents the architecture and the database.
+Chapters~\ref{ch:detection}, \ref{ch:tracking-reid} and \ref{ch:crosscam} cover
+the three core modules: vehicle detection, tracking and feature extraction, and
+cross-camera identity with camera switching. Chapter~\ref{ch:implementation}
+describes the rest of the implementation, including the journey video and the
+dashboard. Chapter~\ref{ch:testing} reports the tests and the measured results,
+and Chapter~\ref{ch:conclusions} closes with limitations and future work.
+Appendix~\ref{app:manual} is a short user manual.

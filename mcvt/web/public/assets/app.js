@@ -363,11 +363,11 @@
     S.handoff = m;
     const exp = (m.expected || []).map((e) => e.camera);
     if (m.status === "searching") {
-      const list = exp.length ? `${exp.join(", ")} (learned)${m.others && m.others.length ? ` · then ${m.others.join(", ")}` : ""}`
-        : (m.others || []).join(", ");
-      const txt = `Left ${m.from} ${Math.round(m.elapsed)} s ago · searching next camera: ${list}`;
+      const all = [...exp, ...(m.others || [])];
+      const likely = exp.length ? ` (most likely ${exp.join(", ")})` : "";
+      const txt = `Left ${m.from} ${Math.round(m.elapsed)} s ago · searching all cameras: ${all.join(", ")}${likely}`;
       $("followReason").textContent = txt;
-      $("tLabel").textContent = `◌ Searching next camera…`;
+      $("tLabel").textContent = `◌ Searching all cameras…`;
       $("tNow").textContent = `left ${m.from}`;
     } else if (m.status === "lost") {
       $("followReason").textContent = `Not seen since leaving ${m.from} (${Math.round(m.elapsed)} s) – still watching all cameras`;
@@ -452,6 +452,7 @@
       $("tFirst").textContent = fmtDate(v.first_seen);
       $("tLast").textContent = fmtDate(v.last_seen);
       renderPath(d.sightings, live);
+      renderVisibility(live);
       renderTimeline(d.sightings);
       $("tSwitches").innerHTML = d.switches.length
         ? d.switches.map((s) => `<li><span class="mono muted">${fmtTime(s.ts)}</span> ${esc(s.from_cam || "–")} → <strong>${esc(s.to_cam)}</strong></li>`).join("")
@@ -476,6 +477,24 @@
       $("tThumb").src = `media.php?thumb=${encodeURIComponent(v.gid)}&v=${v.thumb_version}`;
     }
     if (S.target) renderPath(S.target.sightings, v);
+    renderVisibility(v);
+  }
+
+  /** How well each camera sees the followed vehicle (0..1: size × whole in frame × not hidden
+   *  behind another car × car-shaped × sharp) – saved visits and the live scores together. */
+  function renderVisibility(live) {
+    const vis = { ...((S.target && S.target.visibility) || {}) };
+    for (const [c, s] of Object.entries((live && live.visibility) || {})) vis[c] = Math.max(vis[c] || 0, s);
+    const cams = Object.keys(vis).sort((a, b) => vis[b] - vis[a]);
+    const best = cams[0];
+    const now = new Set(live ? Object.keys(live.cameras_now || {}) : []);
+    $("tVisInfo").textContent = best ? `best view: ${best}` : "";
+    $("tVis").innerHTML = cams.map((c) => {
+      const pct = Math.round(100 * Math.max(0, Math.min(1, vis[c])));
+      return `<li class="${c === best ? "best" : ""} ${now.has(c) ? "now" : ""}" title="${c === best ? "Most visible view of this vehicle" : ""}">
+        <span class="cam">${esc(c)}</span><span class="feat-bar"><span style="width:${pct}%"></span></span>
+        <span class="val">${pct}%</span></li>`;
+    }).join("");
   }
 
   function renderPath(rows, live) {

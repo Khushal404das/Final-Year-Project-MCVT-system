@@ -28,6 +28,16 @@ def find_ffmpeg(configured: str | None = "auto") -> str:
     return imageio_ffmpeg.get_ffmpeg_exe()
 
 
+def _font_file() -> str | None:
+    """A TrueType font for the camera label, escaped for an FFmpeg filter (None = FFmpeg default)."""
+    for f in (Path(os.environ.get("WINDIR", r"C:\Windows")) / "Fonts" / "arial.ttf",
+              Path("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"),
+              Path("/System/Library/Fonts/Supplemental/Arial.ttf")):
+        if f.is_file():
+            return "'" + f.as_posix().replace(":", "\\:") + "'"
+    return None
+
+
 @dataclass
 class Clip:
     """A stretch of one camera's video in which the vehicle is visible."""
@@ -40,6 +50,7 @@ class Clip:
     width: int = 0
     height: int = 0
     score: float = 0.0
+    clock_start: float | None = None  # shared camera clock at start_ts (seconds of the day), if known
 
     @property
     def duration(self) -> float:
@@ -59,6 +70,11 @@ class Segment:
     @property
     def source_start(self) -> float:
         return self.clip.source_start + (self.start_ts - self.clip.start_ts)
+
+    @property
+    def clock_start(self) -> float | None:
+        c = self.clip.clock_start
+        return None if c is None else c + (self.start_ts - self.clip.start_ts)
 
     @property
     def duration(self) -> float:
@@ -138,14 +154,23 @@ class VideoStitcher:
             vf = (f"drawbox=x=iw*{x1:.4f}:y=ih*{y1:.4f}:w=iw*{x2 - x1:.4f}:h=ih*{y2 - y1:.4f}:"
                   f"color=0x121212:t=fill,") + vf
         if with_label:
-            vf += (f",drawtext=text='{seg.clip.camera_id}':x=16:y=16:fontsize=28:fontcolor=white:"
-                   f"box=1:boxcolor=black@0.55:boxborderw=8")
-        cmd = [self.ffmpeg, "-y", "-loglevel", "error", "-ss", f"{max(0.0, seg.source_start):.3f}",
-               "-i", seg.clip.path, "-t", f"{seg.duration:.3f}", "-an", "-vf", vf,
+            font = _font_file()  # an explicit font: FFmpeg builds without a fontconfig setup crash otherwise
+            vf += (f",drawtext=text='{seg.clip.camera_id}'{f':fontfile={font}' if font else ''}:x=16:y=16:"
+                   f"fontsize=28:fontcolor=white:box=1:boxcolor=black@0.55:boxborderw=8")
+        # Seek in two steps: quickly to a little before the segment (input side), then exactly to its
+        # first frame (output side, decoded). A single input-side seek lets FFmpeg 9 start the cut at
+        # the previous keyframe's timestamp, so "-t" ran out after a fraction of a second.
+        start = max(0.0, seg.source_start)
+        coarse = max(0.0, start - 10.0)
+        cmd = [self.ffmpeg, "-y", "-loglevel", "error", "-ss", f"{coarse:.3f}", "-i", seg.clip.path,
+               "-ss", f"{start - coarse:.3f}", "-t", f"{seg.duration:.3f}", "-an", "-vf", vf,
                "-c:v", "libx264", "-preset", self.preset, "-crf", str(self.crf), "-pix_fmt", "yuv420p", str(out)]
         res = subprocess.run(cmd, capture_output=True, text=True)
         if res.returncode != 0 or not out.exists() or out.stat().st_size == 0:
             log.debug("ffmpeg failed: %s", res.stderr.strip()[-400:])
+            return False
+        if not self._valid(str(out)):  # a file with no readable video frame cannot be joined
+            log.debug("ffmpeg wrote %s without a readable video frame", out)
             return False
         return True
 

@@ -1,0 +1,84 @@
+\chapter{Conclusions and Future Work\label{ch:conclusions}}
+
+\section{What Was Built}
+
+We set out to build a vision mixer for surveillance cameras: a system that follows a
+vehicle from camera to camera on its own and hands over a single video of its journey.
+The finished system does this for six cameras on our campus. It detects every vehicle
+with a fine-tuned YOLOv8n, tracks it inside each camera with DeepSORT and our IoU
+re-linking, describes it with an RNN-trained ResNet50-IBN, and gives it one global ID
+using appearance together with the overlap zones, the driving route and a shared
+clock. For a vehicle the operator selects, a switching agent based on a Dynamic
+Bayesian Network keeps the best view on screen, and on request the vehicle's clips are
+stitched into one video and emailed. All of this is used through a web dashboard and
+runs on a laptop without a GPU.
+
+\section{Results}
+
+The main measured results are:
+
+\begin{itemize}
+	\item Detector recall on held-out footage rose from 69\% to 87\%, and for small,
+	distant vehicles from 60\% to 82\%, with higher precision and no loss of speed.
+	\item Cross-camera ReID rank-1 rose from 0.77 to 0.91 after fine-tuning, and
+	training the network together with a GRU raised single far-away crops from 0.43 to
+	0.64.
+	\item Lowering the NMS overlap limit from 0.70 to 0.40 removed almost two thirds of
+	the double boxes while losing one vehicle in 402.
+	\item 86 of 87 automated tests pass, covering all twenty planned test cases; the one
+	remaining test is a speed target that requires a GPU.
+\end{itemize}
+
+Both models were adapted without labelling a single image by hand, which we think is
+the most reusable lesson of the project: the same scripts can adapt the system to a
+new site with a few hours of free GPU time.
+
+\section{Limitations}
+
+\begin{itemize}
+	\item \textbf{Speed.} Without a GPU each camera is analysed about once per second.
+	A fast vehicle can be up to a second into a view before its box appears, and the
+	first ID decision is often made from a single crop.
+	\item \textbf{Viewpoint.} The front and the back of one car still look less alike
+	to the network than two different cars of the same model. The timing rules cover
+	most of these cases, but two similar cars that leave a camera together can still
+	swap IDs.
+	\item \textbf{Evaluation.} Our data set is one morning of recordings from one site,
+	the ReID test set has 44 cross-camera queries, and there are no labelled complete
+	journeys, so journey-level accuracy (NFR-R-01) could not be measured.
+	\item \textbf{No calibration.} The cameras are not calibrated to a common map, so
+	the system cannot compare positions or speeds between cameras.
+	\item \textbf{Recorded footage.} The system was tested on recordings played back as
+	live. Long-term operation on real RTSP cameras was not tested.
+\end{itemize}
+
+\section{Future Work}
+
+\begin{itemize}
+	\item \textbf{A GPU or edge devices.} Running detection on a GPU, or on a small edge
+	device next to each camera as in SAE-MCVT \cite{lin2025saemcvt}, would bring the
+	analysis rate close to the SRS target and give ReID many more samples per vehicle.
+	\item \textbf{A learned camera link model.} Our route and drive times are set by
+	hand and refined from matched vehicles. Learning entry and exit zones and transition
+	times automatically, as in \cite{lin2025citylink}, would let the system move to a
+	site without a single fixed route.
+	\item \textbf{Calibration.} Mapping each camera to a site plan would allow checks on
+	position and speed, and a map view of each journey.
+	\item \textbf{A labelled test set.} Labelling a few dozen complete journeys would make
+	it possible to report IDF1 and to tune the identity rules against a real target.
+	\item \textbf{More sequence modelling.} With more samples per track, which a GPU would
+	provide, the GRU signature already matches averaging for four-crop tracks and may
+	overtake it.
+	\item \textbf{Number plates.} Where the resolution allows it, plate recognition would
+	be strong identity evidence.
+\end{itemize}
+
+\section{Closing Remarks}
+
+The hardest part of this project was never one model. It was making the pieces agree:
+a detector, a tracker and a ReID network that each work well on their own produced, at
+first, a system in which the same car had a new ID on every camera. Most of what we
+learned came from watching the running system, finding out why a particular car got a
+second ID, and fixing the cause. The result is a system that an operator can actually
+use, and a set of scripts and measurements that we hope will make the next version
+easier to build.

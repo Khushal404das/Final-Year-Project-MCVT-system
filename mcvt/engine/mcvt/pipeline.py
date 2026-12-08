@@ -31,10 +31,13 @@ from .detector import VehicleDetector, resolve_device
 from .flow import FlowBoxes
 from .jobs import JourneyWorker
 from .matcher import CrossCameraMatcher, TrackIdentity
+from .route_merge import RouteMerger, Trip
+from .scene_nms import SceneNMS
 from .reid.extractor import FeatureExtractor, color_histogram
 from .reid.sequence import SequenceAggregator
 from .switching import CameraSwitchingEngine, OverlapDetection, camera_score
 from .tracker import CameraTracker, TrackState
+from .visibility import CameraVisibility, best_camera, visibility_score
 
 log = logging.getLogger("pipeline")
 
@@ -54,6 +57,7 @@ class TrackRecord:
     last_offset: float = 0.0
     frames: int = 0
     best_score: float = 0.0
+    vis: CameraVisibility = field(default_factory=CameraVisibility)  # how well this camera sees it
     last_sample_cycle: int = -10_000
     pending_reid: bool = False
     first_center: tuple[float, float] | None = None
@@ -100,6 +104,10 @@ class VehicleLive:
     # current visit per camera: wall time and shared clock when it came into that camera's view
     visit_start: dict[str, float] = field(default_factory=dict)
     visit_clock: dict[str, str] = field(default_factory=dict)
+    # every camera visit of this id: [camera, first seen, last seen] (route merge: one way, in order)
+    visits: list = field(default_factory=list)
+    # visibility of the vehicle on each camera it was seen on (the best view = its main camera)
+    views: dict[str, CameraVisibility] = field(default_factory=dict)
 
 
 @dataclass
@@ -201,6 +209,12 @@ class Pipeline:
             cfg.get("detection.imgsz", 640), device, cfg.get("detection.min_box_area_ratio", 0.0),
             bool(cfg.get("detection.agnostic_nms", True)), float(cfg.get("detection.nms_iou", 0.7)),
         )
+        # Scene-aware NMS (scene_nms.py): the overlap at which two boxes are one vehicle depends on
+        # their position (near / far) and on the background (parked / moving). YOLOv8's own NMS
+        # then only merges near-identical boxes; the scene rule decides the rest.
+        self.scene_nms = SceneNMS.from_config(cfg)
+        if self.scene_nms.enabled:
+            self.detector.nms_iou = float((cfg.get("detection.scene_nms") or {}).get("model_iou", 0.85))
         adapter = cfg.path("reid.adapter") if cfg.get("reid.adapter") else None
         self.extractor = FeatureExtractor(cfg.path("reid.weights"), cfg.get("reid.input_size", [256, 256]), device, adapter)
         if adapter and self.extractor.adapter is None:
@@ -299,6 +313,20 @@ class Pipeline:
         self.handoff: dict[str, dict] = {}  # followed gid -> hand-off search state
         # a vehicle that left every camera stays listed / searched for this long (reid.search_seconds)
         self.search_seconds = float(cfg.get("reid.search_seconds", 300))
+        # duplicate ids of one vehicle driving the route C11 -> ... -> C61 (route_merge.py)
+        rm = cfg.get("reid.route_merge") or {}
+        self.route_merge_on = bool(rm.get("enabled", True)) and bool(self.matcher.route)
+        self.route_merger = RouteMerger(
+            self.matcher.route, set(self.matcher.overlaps), route_max=self.matcher.route_max,
+            route_skip=self.matcher.route_skip, tolerance=float(rm.get("tolerance_seconds", 3.0)),
+            overlap_gap=float(rm.get("overlap_gap_seconds", 20.0)),
+            min_similarity=float(rm.get("min_similarity", 0.50)), margin=float(rm.get("margin", 0.05)),
+            bidirectional=self.matcher.route_bidirectional)
+        self.route_merge_lookback = float(rm.get("lookback_seconds", 300))
+        self._route_merge_at = 0.0
+        # the live camera / primary view of a vehicle: the camera that sees it best (visibility.py)
+        self.switch_by_visibility = str(cfg.get("switching.score", "visibility")) == "visibility"
+        self.vis_full_size = float(cfg.get("switching.visibility_full_size", 0.25))
         if cfg.get("reid.load_gallery_on_start", True):
             max_age_h = float(cfg.get("reid.gallery_max_age_hours", 72))
             since = time.time() - max_age_h * 3600
@@ -332,6 +360,9 @@ class Pipeline:
         self.cam_visible: dict[str, set[str]] = {}
         self.cam_moving: dict[str, list[TrackState]] = {}
         self.ended_pending: dict[tuple[str, str], TrackRecord] = {}  # ended tracks awaiting a ReID result
+        # moving vehicles whose track just ended, per camera: a new track where one of them should be
+        # now continues it (same id) instead of starting a duplicate id (see _link_tracks)
+        self.recent_ended: dict[str, list[TrackRecord]] = {}
         self.track_alias: dict[tuple[str, str], tuple[str, str]] = {}  # replaced track -> re-linked track
         self.dup_hits: dict[str, dict[tuple[str, str], int]] = {}  # camera -> overlapping track pair -> checks
         self.moving_only = bool(cfg.get("detection.moving_only", True))
@@ -537,6 +568,12 @@ class Pipeline:
             frame = pkt.frame
             h, w = frame.shape[:2]
             self.cam_frame_shape[cam.id] = (h, w)
+            if self.scene_nms.enabled and len(dets) > 1:
+                boxes = np.array([[d.x1, d.y1, d.x2, d.y2] for d in dets], dtype=np.float32)
+                motion = [None if pkt.motion is None else self._motion_fraction(pkt.motion, b, w, h) for b in boxes]
+                keep = self.scene_nms.apply(boxes, np.array([d.confidence for d in dets]), h, motion)
+                if len(keep) < len(dets):
+                    dets = [dets[i] for i in sorted(keep)]
             crops = [frame[int(d.y1):int(d.y2), int(d.x1):int(d.x2)] for d in dets]
             if self.reid_for_tracking:
                 embeds = list(self.extractor.extractFeatures(crops, [cam.id] * len(crops))) if crops else []
@@ -544,7 +581,7 @@ class Pipeline:
                 embeds = [color_histogram(c) for c in crops]
             tracks, removed = self.trackers[cam.id].update(dets, embeds, frame.shape)
             self._link_tracks(cam.id, tracks, embeds, pkt.ts, w, h)
-            tracks = self._drop_duplicate_tracks(cam.id, tracks, embeds, pkt.ts)
+            tracks = self._drop_duplicate_tracks(cam.id, tracks, embeds, pkt.ts, pkt.motion, w, h)
             for tid in removed:
                 self._end_track(cam.id, tid)
             self.cam_tracks[cam.id] = tracks
@@ -671,6 +708,7 @@ class Pipeline:
                     prio = (-1 if followed else 2 if waiting else 0 if rec.gid is None else 1, -score)
                     candidates.append((prio, rec, crop.copy(), pkt.ts, score))
 
+            frame_boxes = [t.box for t in tracks if t.detected]  # parked cars hide passing ones too
             if moving_only:  # only moving vehicles are shown, listed and counted
                 tracks = [t for t in tracks if (r := self.records.get((cam.id, t.track_id))) is not None and r.moving]
                 self.cam_moving[cam.id] = tracks
@@ -679,7 +717,7 @@ class Pipeline:
                 rec = self.records.get((cam.id, tr.track_id))
                 if rec and rec.gid:
                     crop = crops[tr.det_index] if tr.detected and tr.det_index is not None else None
-                    self._update_vehicle_live(rec, tr, crop, frame_area, cam, pkt.ts)
+                    self._update_vehicle_live(rec, tr, crop, frame_area, cam, pkt.ts, frame_boxes)
                     visible.add(rec.gid)
             for gid in self.cam_visible.get(cam.id, set()) - visible:  # vehicle left this camera's view
                 v = self.vehicles.get(gid)
@@ -723,6 +761,12 @@ class Pipeline:
         lost = [r for (c, tid), r in self.records.items()
                 if c == cam_id and tid not in present and r.moving and r.last_box is not None
                 and 0 < ts - r.last_box_time <= window]
+        ended = [r for r in self.recent_ended.get(cam_id, []) if 0 < ts - r.last_box_time <= window]
+        self.recent_ended[cam_id] = ended
+        def elsewhere(gid: str) -> bool:  # already seen again on another camera: it drove on
+            v = self.vehicles.get(gid)
+            return bool(v and any(c != cam_id for c in v.now))
+        lost += [r for r in ended if r.gid and not elsewhere(r.gid) and not any(o.gid == r.gid for o in lost)]
         if not lost:
             return
         max_speed = float(self.cfg.get("tracking.link_max_speed", 0.35))  # frame diagonals per second
@@ -768,6 +812,10 @@ class Pipeline:
                                          f"{ov:.2f} to track {r.track_id}; same vehicle.")
             old = (cam_id, r.track_id)
             self.records.pop(old, None)
+            if r in self.recent_ended.get(cam_id, []):
+                self.recent_ended[cam_id].remove(r)
+                logbus.info("tracking", f"{r.gid} on {cam_id}: its track ended {ts - r.last_box_time:.1f} s ago and "
+                                         f"new track {t.track_id} appeared where it was heading; same vehicle, same id.")
             if r.gid:
                 self.matcher.release(r.gid, cam_id, r.track_id)
             self.trackers[cam_id].delete(r.track_id)
@@ -775,6 +823,10 @@ class Pipeline:
             r.track_id = t.track_id
             r.identity.track_id = t.track_id
             self.records[(cam_id, t.track_id)] = r
+            if r.gid:  # the id is in use again, now by the new track
+                with self.matcher._lock:
+                    self.matcher.active.setdefault(r.gid, set()).add((cam_id, t.track_id))
+                    self.matcher.track_first[(cam_id, t.track_id)] = r.identity.first_ts or r.first_ts
             v = self.vehicles.get(r.gid) if r.gid else None
             if v is not None and cam_id in v.now:
                 v.now[cam_id]["tid"] = t.track_id
@@ -782,7 +834,8 @@ class Pipeline:
             for k in list(self.track_alias)[:2500]:
                 del self.track_alias[k]
 
-    def _drop_duplicate_tracks(self, cam_id: str, tracks: list[TrackState], embeds: list, ts: float) -> list[TrackState]:
+    def _drop_duplicate_tracks(self, cam_id: str, tracks: list[TrackState], embeds: list, ts: float,
+                               motion: np.ndarray | None = None, w: int = 0, h: int = 0) -> list[TrackState]:
         """One vehicle followed as two tracks (boxed twice by the detector) is one vehicle: see
         tracking.duplicate_iou. The younger track is removed; if it already got a new id, that id
         is merged into the older track's id (a matched, established id is never merged)."""
@@ -793,28 +846,41 @@ class Pipeline:
         hits: dict[tuple[str, str], int] = {}
         if thr <= 0 or thr > 1:
             return tracks
+        # The same box twice (IoU >= duplicate_same_box_iou, same colours) is one vehicle even when it is
+        # parked or both tracks are old: two different cars never fill the same box for long.
+        same_box = float(self.cfg.get("tracking.duplicate_same_box_iou", 0.8))
         det = [t for t in tracks if t.detected and (cam_id, t.track_id) in self.records]
         drop: set[str] = set()
         for i, a in enumerate(det):
             for b in det[i + 1:]:
-                if a.track_id in drop or b.track_id in drop or _iou(a.box, b.box) < thr:
+                ov = _iou(a.box, b.box)
+                if a.track_id in drop or b.track_id in drop:
+                    continue
+                pair_thr = thr
+                if h and self.scene_nms.enabled:  # the limit follows position and background (scene_nms.py)
+                    ma = None if motion is None else self._motion_fraction(motion, a.box, w, h)
+                    mb = None if motion is None else self._motion_fraction(motion, b.box, w, h)
+                    pair_thr = self.scene_nms.limit(a.box, b.box, h, ma, mb, base=thr)
+                if ov < pair_thr:
                     continue
                 pair = tuple(sorted((a.track_id, b.track_id)))
                 hits[pair] = hits_prev.get(pair, 0) + 1
                 if hits[pair] < need:
                     continue
                 ra, rb = self.records[(cam_id, a.track_id)], self.records[(cam_id, b.track_id)]
-                if not (ra.moving or rb.moving):
-                    continue  # parked cars side by side in a car park overlap a lot: leave them
                 keep, lose = (ra, rb) if ra.first_ts <= rb.first_ts else (rb, ra)
                 if keep.gid is None and lose.gid is not None:
                     keep, lose = lose, keep  # keep the track that already carries the id
-                if ts - lose.first_ts > young_s:
-                    continue  # both long-lived: two vehicles, one passing behind the other
                 sim = 0.0
                 if keep.last_hist is not None and lose.last_hist is not None:
                     x, y = np.asarray(keep.last_hist, np.float32), np.asarray(lose.last_hist, np.float32)
                     sim = float(x @ y / (np.linalg.norm(x) * np.linalg.norm(y) + 1e-9))
+                twin = 0 < same_box <= ov and sim >= float(self.cfg.get("tracking.link_min_similarity", 0.5))
+                if not twin:
+                    if not (ra.moving or rb.moving):
+                        continue  # parked cars side by side in a car park overlap a lot: leave them
+                    if ts - lose.first_ts > young_s:
+                        continue  # both long-lived: two vehicles, one passing behind the other
                 drop.add(lose.track_id)
                 lose_gid = lose.gid
                 key = (cam_id, lose.track_id)
@@ -831,7 +897,7 @@ class Pipeline:
                 for vec in lose.identity.embeddings:
                     keep.identity.add(vec)
                 keep.identity.colors.update(lose.identity.colors)
-                if lose_gid and keep.gid and lose_gid != keep.gid and lose.identity.created_new:
+                if lose_gid and keep.gid and lose_gid != keep.gid and (lose.identity.created_new or twin):
                     self._merge(lose_gid, keep.gid, sim)
                 logbus.info("tracking", f"Camera {cam_id}: track {lose.track_id} ({lose_gid or 'no id'}) is the same "
                                         f"vehicle as track {keep.track_id} ({keep.gid or 'no id'}) - one car boxed "
@@ -1088,21 +1154,36 @@ class Pipeline:
 
     def _merge(self, src: str, dst: str, sim: float) -> None:
         self.matcher.merge(src, dst)
-        for r in self.records.values():
+        for r in [*self.records.values(), *(x for lst in self.recent_ended.values() for x in lst)]:
             if r.identity.gid == src:
                 r.identity.gid = dst
                 r.identity.created_new = False
         vs = self.vehicles.pop(src, None)
         vd = self.vehicles.get(dst)
+        src_photo, dst_photo = self.thumb_dir / f"{src}.jpg", self.thumb_dir / f"{dst}.jpg"
         if vd is None and vs is not None:
             vs.gid = dst
             self.vehicles[dst] = vs
+            if src_photo.exists():
+                src_photo.replace(dst_photo)
         elif vd is not None and vs is not None:
             vd.first_seen = min(vd.first_seen, vs.first_seen)
             vd.cameras_seen.update(vs.cameras_seen)
             vd.labels.counter.update(vs.labels.counter)
             vd.colors.counter.update(vs.colors.counter)
+            vd.visits = sorted([*vd.visits, *vs.visits], key=lambda x: x[1])[-40:]
+            for c, cv in vs.views.items():
+                vd.views.setdefault(c, CameraVisibility()).merge(cv)
+            if vs.thumb_score > vd.thumb_score and src_photo.exists():
+                # one vehicle, one photo: keep the better view of the two ids
+                src_photo.replace(dst_photo)
+                vd.thumb_score = vs.thumb_score
+                vd.thumb_version += 1
             vd.dirty = True
+        try:
+            src_photo.unlink(missing_ok=True)  # the merged id is not shown any more: its photo goes too
+        except OSError:
+            pass
         with self._focus_lock:
             if src in self.switchers:
                 self.switchers.setdefault(dst, self.switchers.pop(src))
@@ -1116,13 +1197,23 @@ class Pipeline:
         logbus.info("reid", f"Vehicle {src} is the same as {dst} (similarity {sim:.2f}); the two records were merged.")
 
     def _update_vehicle_live(self, rec: TrackRecord, tr: TrackState, crop: np.ndarray | None, frame_area: float,
-                             cam: CameraStream, ts: float) -> None:
+                             cam: CameraStream, ts: float, frame_boxes=()) -> None:
         v = self.vehicles.get(rec.gid)
         if v is None:
             v = self.vehicles[rec.gid] = VehicleLive(rec.gid, rec.first_ts)
         x1, y1, x2, y2 = tr.box
-        score = camera_score((x2 - x1) * (y2 - y1), frame_area, cam.resolution_weight)
         h, w = self.cam_frame_shape[cam.id]
+        vis = None
+        if crop is not None:
+            others = [b for b in frame_boxes if b is not tr.box and _iou(b, tr.box) < 0.95]
+            vis = visibility_score(tr.box, w, h, crop, tr.label, others, cam.resolution_weight, self.vis_full_size)
+            rec.vis.add(vis.total)
+            v.views.setdefault(cam.id, CameraVisibility()).add(vis.total)
+        if self.switch_by_visibility:
+            # how well this camera sees the vehicle now (Kalman-only frames keep the last value)
+            score = vis.total if vis is not None else (rec.vis.last if rec.vis.frames else 0.0)
+        else:
+            score = camera_score((x2 - x1) * (y2 - y1), frame_area, cam.resolution_weight)
         # If two tracks of one camera carry the same id (briefly, before a merge), keep the bigger.
         prev = v.now.get(cam.id)
         if prev and prev["tid"] != tr.track_id and prev["ts"] >= time.time() - 0.5 and prev["score"] > score:
@@ -1144,14 +1235,24 @@ class Pipeline:
             return  # Kalman prediction only - nothing new to learn from this frame
         v.last_seen = max(v.last_seen, ts)
         v.cameras_seen[cam.id] = ts
+        last = next((x for x in reversed(v.visits) if x[0] == cam.id), None)
+        if last is not None and ts - last[2] <= 10.0 and (last is v.visits[-1] or cam.id in v.now):
+            last[2] = max(last[2], ts)  # the same visit goes on
+        else:
+            v.visits.append([cam.id, ts, ts])
+            del v.visits[:-40]
         self.matcher.touch(rec.gid, cam.id, ts)
         v.labels.add(tr.label, tr.confidence)
         now = time.time()
-        if score > v.thumb_score * 1.15 and now - v.thumb_saved_at > 2.0 and crop.size:
-            pad_crop = crop
-            cv2.imwrite(str(self.thumb_dir / f"{rec.gid}.jpg"), pad_crop, [cv2.IMWRITE_JPEG_QUALITY, 85])
-            v.thumb_score, v.thumb_saved_at = score, now
-            v.thumb_version += 1
+        if crop.size and now - v.thumb_saved_at > 2.0:
+            # The photo shows the whole vehicle: not just its size (the biggest box is often a car cut
+            # off at the frame edge - only its roof or bonnet), but inside the frame, car-shaped, sharp.
+            q = thumb_quality(tr.box, w, h, crop, tr.label, cam.resolution_weight)
+            q *= vis.unhidden if vis is not None else 1.0  # not half hidden behind another car
+            if q > v.thumb_score * 1.15:
+                cv2.imwrite(str(self.thumb_dir / f"{rec.gid}.jpg"), crop, [cv2.IMWRITE_JPEG_QUALITY, 85])
+                v.thumb_score, v.thumb_saved_at = q, now
+                v.thumb_version += 1
 
     def _end_track(self, camera_id: str, track_id: str) -> None:
         rec = self.records.get((camera_id, track_id))
@@ -1168,6 +1269,8 @@ class Pipeline:
             # Short visit (e.g. a car driving past): identify it from the samples we have.
             self._add_sample(rec, None, rec.last_ts, force=True)
         self.records.pop((camera_id, track_id), None)
+        if rec.gid and rec.moving and rec.last_box is not None:
+            self.recent_ended.setdefault(camera_id, []).append(rec)
         if rec.gid:
             self._write_sighting(rec)
             self.matcher.release(rec.gid, camera_id, track_id)
@@ -1234,7 +1337,8 @@ class Pipeline:
                                         "to": cams[0], "after": round(waited, 1), "ts": now})
             self.handoff[gid] = {"status": "visible", "camera": cams[0] if cams else None, "sent": now}
             return
-        window = self.matcher.handoff_window
+        # A followed vehicle is searched for on every camera at once for the whole search time.
+        window = max(self.matcher.handoff_window, self.search_seconds)
         if seen is None:
             status, payload = "waiting", {"from": None, "elapsed": None, "expected": []}
         else:
@@ -1249,8 +1353,9 @@ class Pipeline:
             payload = {"from": origin, "elapsed": round(elapsed, 1), "window": window, "expected": expected,
                        "others": [c for c in self.cameras if c != origin and c not in {e["camera"] for e in expected}]}
             if not searching and status == "searching":
-                exp = ", ".join(e["camera"] for e in expected) or "all other cameras"
-                logbus.info("switching", f"{gid} left camera {origin}; searching {exp} for it.")
+                exp = ", ".join(e["camera"] for e in expected)
+                logbus.info("switching", f"{gid} left camera {origin}; searching all cameras for it"
+                                         f"{' (most likely next: ' + exp + ')' if exp else ''}.")
                 state["since"] = since
             if state["status"] == "searching" and status == "lost":
                 logbus.warning("switching", f"{gid} was not found in any camera within {window:.0f} s of leaving {seen[1]}.")
@@ -1322,6 +1427,9 @@ class Pipeline:
             "primary_camera": primary, "overlap_suppressed": suppressed,
             "cameras_now": {c: {"score": round(d["score"], 4), "box": d["box"]} for c, d in current.items()},
             "cameras_seen": sorted(v.cameras_seen), "thumb_version": v.thumb_version,
+            # how well each camera sees it (0..1) and the camera with the most visible view
+            "visibility": {c: round(cv.score, 3) for c, cv in sorted(v.views.items())},
+            "best_camera": best_camera(v.views),
             # left every camera and still being looked for on the others
             "searching": bool(v.search_since and not current),
             "search_left": round(max(0.0, self.search_seconds - (now - v.search_since))) if v.search_since else 0,
@@ -1410,6 +1518,41 @@ class Pipeline:
                     kv.visit_start.setdefault(c, t)
                     kv.visit_clock.setdefault(c, clk.get(c, ""))
 
+    def _merge_along_route(self, now: float) -> None:
+        """Duplicate ids of one moving vehicle along the route C11 -> ... -> C61 (and back) are
+        merged: see route_merge.py for the rules (next route camera, drive time, one direction,
+        never on two places at once, colour/type agree, similar appearance, best match by a margin)."""
+        trips = []
+        for v in self.vehicles.values():
+            if not v.moving or not v.visits or max(x[2] for x in v.visits) < now - self.route_merge_lookback:
+                continue
+            if not self.matcher.gallery.get(v.gid):
+                continue
+            # still in view: its current visit lasts until now
+            vis = [(c, s, now if c in v.now else e) for c, s, e in v.visits]
+            trips.append(Trip(v.gid, vis, v.first_seen, True, set(v.now)))
+        if len(trips) < 2:
+            return
+        centres: dict[str, np.ndarray] = {}
+
+        def sim(a: str, b: str) -> float | None:
+            try:
+                for g in (a, b):
+                    if g not in centres:
+                        centres[g] = self.matcher.gallery_centre(g)
+            except (KeyError, ValueError):
+                return None
+            return float(np.dot(centres[a], centres[b]))
+
+        for m in self.route_merger.find(trips, sim, self.matcher.gids_conflict):
+            if m.lose not in self.vehicles or m.keep not in self.vehicles:
+                continue
+            logbus.info("reid", f"{m.lose} on camera {m.to_cam} is {m.keep} from camera {m.from_cam}: it came into "
+                                f"{m.to_cam} {max(0.0, m.gap):.0f} s after leaving {m.from_cam}, the next camera on its "
+                                f"route ({' -> '.join(m.path)}), one way only, colour/type agree, appearance "
+                                f"{m.similarity:.2f}; ids merged.")
+            self._merge(m.lose, m.keep, m.similarity)
+
     def _expected_cameras(self, cam_id: str | None) -> list[str]:
         """Where a vehicle that left ``cam_id`` should appear: the next route camera(s) and the
         cameras that watch the same place (reid.route, reid.overlapping_cameras)."""
@@ -1445,6 +1588,9 @@ class Pipeline:
                 v.search_since, v.search_from = 0.0, None
                 v.dirty = True
         self._merge_covisible(now)
+        if self.route_merge_on and now - self._route_merge_at >= 2.0:
+            self._route_merge_at = now
+            self._merge_along_route(now)
         recent = [v for v in self.vehicles.values() if v.now or v.search_since or now - v.last_seen <= 120]
         items = [self._vehicle_payload(v, now) for v in sorted(recent, key=lambda v: v.gid)]
         self.bridge.send_event({"type": "vehicles", "ts": now, "items": items})
@@ -1508,18 +1654,18 @@ class Pipeline:
         cam = self.cameras[rec.camera_id]
         self.db.execute(
             """INSERT INTO sightings(gid,camera_id,session_id,local_track_id,source,start_ts,end_ts,start_offset,end_offset,
-                                     best_score,frames,width,height,media,boxes,start_clock,end_clock)
-               VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+                                     best_score,frames,width,height,media,boxes,start_clock,end_clock,visibility)
+               VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
                ON CONFLICT(session_id,camera_id,local_track_id,gid) DO UPDATE SET
                  end_ts=excluded.end_ts, end_offset=excluded.end_offset, end_clock=excluded.end_clock,
                  best_score=MAX(best_score, excluded.best_score), frames=excluded.frames,
-                 media=excluded.media, boxes=excluded.boxes""",
+                 media=excluded.media, boxes=excluded.boxes, visibility=excluded.visibility""",
             (rec.gid, rec.camera_id, rec.session_id, rec.track_id, cam.spec.source, rec.first_ts, rec.last_ts,
              rec.first_offset, rec.last_offset, rec.best_score, rec.frames, cam.width, cam.height,
              # the file actually analysed (offsets are on its timeline) and the vehicle's boxes in it,
              # so the dashboard can replay the vehicle's journey camera by camera
              cam.read_source if cam.spec.is_file else None, json.dumps(rec.path, separators=(",", ":")),
-             cam.clock_at(rec.first_offset), cam.clock_at(rec.last_offset)),
+             cam.clock_at(rec.first_offset), cam.clock_at(rec.last_offset), round(rec.vis.score, 4)),
         )
 
     def _flush(self) -> None:
@@ -1536,11 +1682,11 @@ class Pipeline:
             last_cam = max(v.cameras_seen, key=v.cameras_seen.get) if v.cameras_seen else None
             thumb = f"thumbs/{v.gid}.jpg" if v.thumb_version else None
             rows.append((v.labels.value(), v.colors.value(), v.last_seen or None, last_cam,
-                         "moving" if v.moving else "parked", thumb, v.thumb_score, v.gid))
+                         "moving" if v.moving else "parked", thumb, v.thumb_score, best_camera(v.views), v.gid))
         self.db.executemany(
             """UPDATE vehicles SET vclass=COALESCE(?,vclass), color=COALESCE(?,color),
                  last_seen=MAX(COALESCE(last_seen,0), COALESCE(?,0)), last_camera=COALESCE(?,last_camera), motion=?,
-                 thumb_path=COALESCE(?,thumb_path), thumb_score=MAX(COALESCE(thumb_score,0),?) WHERE gid=?""",
+                 thumb_path=COALESCE(?,thumb_path), thumb_score=?, best_camera=COALESCE(?,best_camera) WHERE gid=?""",
             rows,
         )
 
@@ -1780,6 +1926,33 @@ def stamp_clock(frame: np.ndarray, cam: CameraStream, offset: float) -> np.ndarr
     cv2.putText(out, text, (x1 + int(box_h * 0.3), y1 + (box_h + th) // 2), font, scale, (255, 255, 255), thick,
                 cv2.LINE_AA)
     return out
+
+
+def thumb_quality(box, w: int, h: int, crop: np.ndarray, label: str | None = None,
+                  resolution_weight: float = 1.0) -> float:
+    """How good a crop is as the vehicle's photo (0 = useless). Bigger is better, but only for a
+    whole, sharp vehicle: a box touching the frame edge shows part of the car (roof, bonnet, one
+    side), a very flat or very tall box is a partial view or a person on a motorbike, and a small
+    or blurred crop shows nothing."""
+    x1, y1, x2, y2 = (float(v) for v in box)
+    bw, bh = max(1.0, x2 - x1), max(1.0, y2 - y1)
+    q = float(np.sqrt(bw * bh / max(1.0, w * h))) * float(resolution_weight or 1.0)
+    mx, my = 0.012 * w, 0.012 * h
+    if x1 <= mx or y1 <= my or x2 >= w - mx or y2 >= h - my:
+        q *= 0.15  # cut off by the frame edge
+    aspect = bw / bh
+    lo, hi = (0.3, 1.7) if label in ("motorcycle", "bicycle") else (0.75, 2.8)
+    if not lo <= aspect <= hi:
+        q *= 0.35  # not the shape of a whole vehicle
+    ch, cw = crop.shape[:2]
+    if min(ch, cw) < 48:
+        q *= 0.3   # too small to recognise
+    gray = cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY) if crop.ndim == 3 else crop
+    if ch > 160:
+        gray = cv2.resize(gray, (max(1, int(cw * 160 / ch)), 160))
+    sharp = float(cv2.Laplacian(gray, cv2.CV_64F).var())
+    q *= max(0.3, min(1.0, sharp / 120.0))  # motion-blurred / out of focus
+    return q
 
 
 def _iou(a, b) -> float:

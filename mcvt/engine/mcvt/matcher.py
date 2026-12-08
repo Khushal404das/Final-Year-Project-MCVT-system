@@ -540,6 +540,7 @@ class CrossCameraMatcher:
                 # on an overlapping camera (same place) is handled by overlap_candidate.
                 continue
             dt = now - ts
+            far = False
             if 1 <= steps <= 1 + self.route_skip:
                 if not -self.handoff_tolerance <= dt <= self.route_max * steps:
                     continue
@@ -550,6 +551,13 @@ class CrossCameraMatcher:
             elif steps == -1:
                 if not -self.handoff_tolerance <= dt <= self.route_back:
                     continue
+            elif gid in self.followed and steps:
+                # The operator follows this vehicle: every camera is searched for it at once (full
+                # path), not only the next ones on the route - but from further away its appearance
+                # must agree too (route_feature_min), so timing alone never hands it to another car.
+                if not -self.handoff_tolerance <= dt <= self.route_max * abs(steps):
+                    continue
+                far = True
             else:
                 continue
             if self._blocked(gid, track) or any(c == track.camera_id for c, _ in self.active.get(gid, set())):
@@ -558,6 +566,8 @@ class CrossCameraMatcher:
                 continue
             s = sims.get(gid, -1.0)
             if gid in sims and s < self.route_min_sim:
+                continue
+            if far and s < self.route_feature_min:
                 continue
             out.append((gid, s, dt))
         return out

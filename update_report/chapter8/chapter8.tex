@@ -1,0 +1,291 @@
+\chapter{Vehicle Tracking and Feature Extraction\label{ch:tracking-reid}}
+
+\section{Overview}
+
+Once vehicles are detected, the system has to answer two questions. Inside one
+camera: which box in this frame is the same vehicle as which box in the last
+frame? That is tracking. Across cameras: what does this vehicle look like, in a
+form that can be compared with vehicles seen elsewhere? That is feature extraction
+for re-identification. This chapter covers both, together with the training that
+adapted the ReID network to our cameras, including the experiment with a recurrent
+network.
+
+\section{Moving and Parked Vehicles}\label{sec:moving}
+
+A car park is full of vehicles that never move. They are detected in every frame,
+and if each of them got an ID and a place in the vehicle list, the operator would
+be looking at forty parked cars to find the one that is driving. Each camera
+therefore keeps a background model, using OpenCV's adaptive Gaussian mixture
+background subtractor \cite{zivkovic2004mog, bradski2000opencv}, updated six times
+per second at a reduced resolution. A tracked vehicle counts as \emph{moving} when
+at least 5\% of the pixels inside its box are changing, or when its box has
+travelled further than detector jitter can explain. Parked cars are still detected
+and tracked internally, and they take only a few ReID samples, so that a car that
+pulls out of its space is recognised immediately; but they are only shown,
+identified and listed once they move. A moving vehicle that has not moved for
+8~seconds is hidden again and keeps its ID. A side effect of the background model is
+that slowly parked cars fade into it after about 20~seconds, which is exactly what we
+want.
+
+\section{Multi-Object Tracking with DeepSORT}
+
+Each camera has its own DeepSORT tracker \cite{wojke2017deepsort}. For every
+analysed frame it does three things.
+
+\subsection{Motion Prediction with a Kalman Filter}
+
+Every track has a Kalman filter \cite{kalman1960} whose state is the centre of the
+box, its aspect ratio and height, and the velocities of these four values. Before
+new detections are matched, the filter predicts where each track should be now.
+When a vehicle is briefly hidden, the prediction keeps its box moving (FR-TR-03),
+and a track that is not matched for too many frames is deleted (FR-TR-04).
+
+\subsection{Data Association with the Hungarian Algorithm}
+
+New detections are assigned to the predicted tracks with the Hungarian algorithm
+\cite{kuhn1955hungarian}. DeepSORT first matches confirmed tracks by appearance,
+gated by the Kalman filter's uncertainty, and then the remaining ones by box IoU; a
+detection needs an IoU of at least 0.3 with a track's predicted box in that second
+step. On a GPU the appearance descriptor is the ReID embedding. On our CPU-only
+machine that would cost a ReID pass for every box in every frame, so DeepSORT uses a
+colour histogram of the box instead, and the expensive ReID features are computed
+only for selected crops (Section~\ref{sec:sampling}).
+
+\subsection{Adapting the Tracker to a Low Analysis Rate}\label{sec:relink}
+
+The SRS defaults (a track survives 30 missed frames and is confirmed after 3 hits)
+assume that the tracker sees about 15 frames per second. On our laptop each camera
+is analysed roughly once per second, so a car that drives through a view in five
+seconds would be gone before it was ever confirmed. We count the limits in
+\emph{analysed} frames instead: a track is shown from its first detection and
+survives 8 missed analyses, which is about 3 to 6~seconds of occlusion.
+
+This change was not enough on its own. At one analysis per second, a car driving
+towards the camera moves and grows so much between two analyses that its new box
+hardly overlaps the predicted one, and DeepSORT starts a new track. Every new track
+meant a lost box, lost samples and often a new ID. We added two steps after
+DeepSORT to repair this.
+
+\textbf{IoU re-linking.} When a new track appears, the system looks at the moving
+vehicles whose tracks were lost in the last 4~seconds. For each of them it moves the
+last box along the vehicle's measured velocity to where it should be now. If the new
+box overlaps this predicted box with an IoU of at least 0.3 and the colours agree, or
+if it is close enough to the prediction for the vehicle's speed and the colours agree
+more strongly, the new track simply continues the old vehicle: same ID, same box,
+same ReID samples. In the logs this shows up as messages like ``new track 20 matched
+by IoU 0.80 to track 19; same vehicle'', several times in a row for one car crossing
+a view.
+
+\textbf{Duplicate-track removal.} Sometimes one vehicle is followed as two tracks,
+for example after the detector boxed it as both a car and a truck. Two tracks of the
+same camera whose boxes overlap with an IoU of 0.6 or more while at least one of them
+is moving are treated as one vehicle boxed twice: the younger track is removed and
+its ID, if it had already received a new one, is merged into the older one. A pair
+of identical boxes (IoU 0.8 or more with similar colours) is merged even when the car
+is parked.
+
+\section{Feature Extraction with ResNet50-IBN}
+
+\subsection{The Network}
+
+For re-identification each vehicle crop is passed through a ResNet50-IBN network
+\cite{he2016resnet, pan2018ibn} in the configuration of FastReID's ``SBS'' baseline
+\cite{he2020fastreid}: IBN-a blocks (half instance normalisation, half batch
+normalisation) in the early layers, non-local blocks in the middle layers,
+generalised-mean pooling at the end and a batch-normalisation neck. We
+re-implemented this architecture in plain PyTorch so that the public VeRi-776
+weights load without installing FastReID. A crop is resized to 256$\times$256
+pixels, and the output is a 2048-dimensional vector scaled to length one. Two
+vectors are compared with the cosine similarity
+\begin{equation}
+	\mathrm{sim}(\mathbf{a}, \mathbf{b}) = \frac{\mathbf{a} \cdot \mathbf{b}}{\lVert \mathbf{a} \rVert\, \lVert \mathbf{b} \rVert},
+\end{equation}
+which for unit vectors is simply their dot product. A value close to 1 means the two
+crops look alike.
+
+\subsection{Sampling Strategy}\label{sec:sampling}
+
+On our CPU one ReID pass takes about half a second when the machine is otherwise
+idle and one to three seconds while all six cameras are being analysed. ReID is
+therefore the bottleneck of the whole system, and crops are chosen carefully. They
+are queued to a separate worker thread with priorities: a moving vehicle that has no
+ID yet always goes first, then vehicles whose new ID still has to be checked, then
+extra samples of known vehicles, and parked cars last. Crops smaller than 28 pixels
+are not embedded at all, because their features are mostly noise. Each vehicle keeps
+up to four samples per camera visit (ten for the vehicle the operator follows), and a
+track's identity is the average of its sample vectors, normalised to length one
+(temporal pooling).
+
+\section{Fine-Tuning the ReID Network on Our Cameras}\label{sec:reid-finetune}
+
+The VeRi-776 model is trained on road traffic cameras. Our cameras are different:
+higher, wider and with stronger colour casts, and with many vehicles seen from far
+away. As with the detector, we had no labels, so the first step was to produce
+training identities automatically.
+
+\subsection{Mining Training Identities}
+
+A separate script ran over every camera's video at three frames per second. It
+detected vehicles, kept only the moving ones using the background model, and linked
+them with a simple box tracker into tracklets. For each tracklet it saved up to four
+crops of the whole vehicle (not cut by the frame edge), choosing the largest crops
+spread over time. One tracklet is one identity inside its camera. Tracklets split by
+a short occlusion were joined again, and tracklets on two \emph{overlapping} cameras
+that were visible at the same time and were each other's best match were joined into
+one cross-camera identity. This gave 1,189 crops of our own vehicles. Adding
+VeRi-776 (up to 24 images of each of its training vehicles) brought the training set
+to 14,394 images of 755 identities. The later 40\% of each video was kept aside for
+testing.
+
+\subsection{Training}
+
+The whole network was fine-tuned on a Kaggle T4 for 40 epochs with two losses: an
+identity classification loss with label smoothing \cite{szegedy2016inception} and a
+batch-hard triplet loss \cite{hermans2017triplet}, the recipe of the strong
+baselines \cite{luo2019bag}. Each batch held 16 identities with 4 images each, so
+that every image had positives and negatives to compare with. For an anchor $a$
+with positives $P(a)$ and negatives $N(a)$ in the batch, the triplet loss is
+\begin{equation}
+	L_{\text{tri}} = \max\Big(0,\; \max_{p \in P(a)} d(a, p) - \min_{n \in N(a)} d(a, n) + m\Big),
+\end{equation}
+with the margin $m = 0.3$. The first layers of the network were kept frozen, since
+with this little data they would only get worse. The most useful augmentation was a
+``far-away'' copy: a crop is shrunk to 16--48 pixels and enlarged back, which
+imitates a vehicle at the far end of a car park. Flips, crop shifts, colour jitter
+and random erasing were also used.
+
+\subsection{What Did Not Work First}
+
+Before training the whole network we tried two cheaper ideas, and both are worth
+recording. A camera adapter (a linear projection learned per camera to remove its
+colour bias) raised rank-1 accuracy between the two gate cameras from 0.74 to about
+0.89, but it had been learned from gate pairs only and hurt the car-park cameras:
+one silver car that scored 0.75 and 0.20 between three car-park views with the plain
+features scored 0.51 and 0.03 with the adapter. A small 256-dimensional head trained
+on top of the frozen network helped (rank-1 from 0.77 to 0.86) but was overtaken by
+full fine-tuning, which is what the system uses.
+
+\subsection{Results}
+
+Table~\ref{tab:reid-ft} compares the VeRi-776 model with the fine-tuned one on the
+held-out tracks of our cameras.
+
+\begin{table}[!htbp]
+	\centering
+	\small
+	\caption[ReID before and after fine-tuning on our cameras.]{ReID before and after fine-tuning on our cameras (held-out tracks).}
+	\label{tab:reid-ft}
+	\begin{tabular}{|l|c|c|}
+		\hline
+		\textbf{Measure} & \textbf{VeRi-776 model} & \textbf{Fine-tuned}\\ \hline
+		Cross-camera rank-1 & 0.77 & 0.91\\ \hline
+		Far-away crop $\rightarrow$ close-up rank-1 & 0.70 & 1.00\\ \hline
+		99\% of different-vehicle pairs below & 0.72 & 0.56\\ \hline
+		Same vehicle, median similarity & 0.59 & 0.81\\ \hline
+	\end{tabular}
+\end{table}
+
+Two rows matter most. The same vehicle now scores much higher (median 0.81 instead
+of 0.59), while different vehicles score lower (99\% below 0.56 instead of 0.72), so
+there is finally a gap between ``same'' and ``different'' in which a threshold can
+sit. And a far-away crop now finds its own close-up in every test case.
+
+\section{Sequence Training with a Recurrent Network}\label{sec:rnn}
+
+A track is a short sequence of crops, and averaging their vectors treats a blurred,
+half-hidden crop exactly like a sharp one. The idea of video-based ReID
+\cite{mclaughlin2016recurrent} is to let a recurrent network read the sequence and
+learn how to combine it. We tried this with a gated recurrent unit (GRU)
+\cite{cho2014gru}. For an input $\mathbf{x}_t$ at step $t$, a GRU updates its hidden
+state $\mathbf{h}_t$ as
+\begin{align}
+	\mathbf{z}_t &= \sigma(W_z \mathbf{x}_t + U_z \mathbf{h}_{t-1}), \qquad
+	\mathbf{r}_t = \sigma(W_r \mathbf{x}_t + U_r \mathbf{h}_{t-1}),\\
+	\tilde{\mathbf{h}}_t &= \tanh\big(W \mathbf{x}_t + U(\mathbf{r}_t \odot \mathbf{h}_{t-1})\big), \qquad
+	\mathbf{h}_t = (1 - \mathbf{z}_t) \odot \mathbf{h}_{t-1} + \mathbf{z}_t \odot \tilde{\mathbf{h}}_t,
+\end{align}
+where the update gate $\mathbf{z}_t$ decides how much of the old state to keep and the
+reset gate $\mathbf{r}_t$ how much of it to use for the new candidate.
+
+\subsection{Model}
+
+Our sequence model takes the 2048-value feature of each crop, projects it to 512
+values, and passes the sequence through a bidirectional GRU. An attention layer
+gives every step a weight $\alpha_t = \mathrm{softmax}_t(\mathbf{w}^\top
+\mathbf{h}_t)$, so that the network can rely on its best crops, and the weighted sum
+$\sum_t \alpha_t \mathbf{h}_t$ is joined with the plain average of the input
+features (a skip connection) before a final layer produces a 512-value signature of
+the track.
+
+\subsection{First Attempt: GRU on Frozen Features}
+
+We first trained only the GRU, on features from the already fine-tuned ResNet. It
+learned almost nothing. That ResNet had been trained on the same vehicles, so in
+training every vehicle was already perfectly separated and the triplet loss reached
+zero within about a minute. On the test tracks the GRU signature was worse than the
+average for short tracks (rank-1 0.64 to 0.52 with one crop, 0.75 to 0.64 with two)
+and better only for four-crop tracks (0.86 to 0.89).
+
+\subsection{Second Attempt: Training End to End}
+
+In the second attempt the ResNet and the GRU were trained \emph{together}. Every
+crop was augmented on every step (far-away blur, crop and flip, colour, erasing) and
+passed through the ResNet being trained, so the GRU saw imperfect features like those
+of new vehicles. Each batch held 6 vehicles, 4 tracks of each from different cameras
+where possible, and 1 to 4 crops per track. Two losses were combined: a per-crop
+triplet and identity loss, which keeps single-crop ReID good, and a per-track triplet
+and identity loss on the GRU signature. Training ran for 4,000 steps on a T4 with a
+cosine learning-rate schedule after a short warm-up.
+
+\begin{table}[!htbp]
+	\centering
+	\small
+	\caption[Cross-camera rank-1 / mAP of the three ReID variants.]{Cross-camera rank-1 / mAP on our 44 test queries and on VeRi-776.}
+	\label{tab:rnn}
+	\begin{tabular}{|p{3.4cm}|p{3.2cm}|p{3.5cm}|p{3.2cm}|}
+		\hline
+		\textbf{Test} & \textbf{Fine-tuned,\newline average} & \textbf{RNN-trained,\newline average (used)} & \textbf{RNN-trained,\newline GRU signature}\\ \hline
+		Ours, 1 crop                 & 0.64 / 0.75 & 0.68 / 0.78 & 0.55 / 0.67\\ \hline
+		Ours, 1 crop, far away       & 0.43 / 0.58 & 0.64 / 0.73 & 0.41 / 0.58\\ \hline
+		Ours, 2 crops                & 0.75 / 0.82 & 0.77 / 0.83 & 0.73 / 0.79\\ \hline
+		Ours, 2 crops, first far     & 0.64 / 0.75 & 0.75 / 0.82 & 0.73 / 0.79\\ \hline
+		Ours, 4 crops                & 0.86 / 0.91 & 0.91 / 0.93 & 0.91 / 0.93\\ \hline
+		Ours, 4 crops, first far     & 0.91 / 0.93 & 0.95 / 0.96 & 0.93 / 0.94\\ \hline
+		VeRi-776, 1 crop             & 0.97 / 0.78 & 0.96 / 0.79 & 0.95 / 0.78\\ \hline
+		VeRi-776, 4 crops            & 0.99 / 0.83 & 0.98 / 0.84 & 0.98 / 0.83\\ \hline
+	\end{tabular}
+\end{table}
+
+\begin{figure}[!htbp]
+	\centering
+	\includegraphics[width=\textwidth]{ThesisFigs/reid_results}
+	\caption{Cross-camera rank-1 on our test tracks for the previous ResNet, the
+	RNN-trained ResNet and the GRU signature.}
+	\label{fig:reid-results}
+\end{figure}
+
+The result (Table~\ref{tab:rnn}, Figure~\ref{fig:reid-results}) was not the one we
+expected, but it is a useful one. The GRU's own signature is still not better than
+averaging. Training with it, however, changed the ResNet: the RNN-trained ResNet,
+used with a plain average, is better than the previous model in every test on our
+cameras, and much better for a single far-away crop (rank-1 0.43 to 0.64). The
+explanation we find most convincing is that the sequence loss forced the ResNet to
+produce features that agree across the crops of one track, including the blurred
+ones. VeRi-776 accuracy stayed practically the same, so nothing general was lost.
+
+The engine gives a vehicle its ID after one or two crops, which is where averaging
+wins, so the deployed system uses the RNN-trained ResNet with averaging and leaves
+the GRU switched off in the configuration. The new model's similarities run higher
+overall (median for the same car 0.52 to 0.65 in this test), so the ID threshold was
+moved from 0.55 to 0.64, the value that lets through the same share of different
+vehicles as before.
+
+\section{Limitations}
+
+ReID on our CPU is slow, so a vehicle that crosses a view quickly may get only one or
+two samples, and the very first ID decision often has to be made from a single crop.
+The test set is small (44 cross-camera queries from one morning), so differences of a
+few points between models should not be over-interpreted. And no appearance model
+solves the front-versus-rear problem described in Chapter~\ref{ch:introduction}: the
+same car seen from the front in one camera and from the back in the next still scores
+around 0.2 to 0.3. That case is handled by the timing rules of the next chapter.

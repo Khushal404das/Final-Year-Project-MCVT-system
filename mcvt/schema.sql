@@ -41,7 +41,8 @@ CREATE TABLE IF NOT EXISTS vehicles (
     thumb_score   REAL    DEFAULT 0,
     n_embeddings  INTEGER DEFAULT 0,
     motion        TEXT,
-    merged_into   TEXT
+    merged_into   TEXT,
+    best_camera   TEXT    -- camera with the most visible view (visibility.py)
 );
 CREATE INDEX IF NOT EXISTS idx_vehicles_last_seen ON vehicles(last_seen);
 
@@ -72,6 +73,9 @@ CREATE TABLE IF NOT EXISTS sightings (
     height         INTEGER,
     media          TEXT,   -- file analysed (start/end_offset are on its timeline), for journey replay
     boxes          TEXT,   -- JSON [[offset, x1, y1, x2, y2], ...] normalised boxes of the vehicle
+    start_clock    REAL,
+    end_clock      REAL,
+    visibility     REAL,   -- how well this camera saw the vehicle on this visit (0..1)
     UNIQUE (session_id, camera_id, local_track_id, gid)
 );
 CREATE INDEX IF NOT EXISTS idx_sightings_gid ON sightings(gid, start_ts);

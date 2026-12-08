@@ -33,7 +33,7 @@ unset($v['thumb_path']);
 
 $st = $db->prepare(
     'SELECT s.camera_id, c.name AS camera_name, s.start_ts, s.end_ts, s.frames, s.best_score, s.width, s.height,
-            s.start_clock, s.end_clock
+            s.start_clock, s.end_clock, s.visibility
      FROM sightings s LEFT JOIN cameras c ON c.id = s.camera_id WHERE s.gid = ? ORDER BY s.start_ts'
 );
 $st->execute([$gid]);
@@ -52,13 +52,20 @@ foreach ($jobs as &$j) {
 }
 
 $cams = [];
+$visibility = []; // camera -> best visibility (0..1) of its visits: how well that camera saw the vehicle
 foreach ($sightings as $s) {
     $cams[$s['camera_id']] = ($cams[$s['camera_id']] ?? 0) + max(0, $s['end_ts'] - $s['start_ts']);
+    if ($s['visibility'] !== null) {
+        $visibility[$s['camera_id']] = max($visibility[$s['camera_id']] ?? 0.0, (float) $s['visibility']);
+    }
 }
+arsort($visibility);
 App::json([
     'vehicle' => $v,
     'sightings' => $sightings,
     'camera_time' => $cams,
+    'visibility' => $visibility,
+    'best_camera' => $v['best_camera'] ?? (array_key_first($visibility) ?: null),
     'switches' => $switches,
     'jobs' => $jobs,
 ]);

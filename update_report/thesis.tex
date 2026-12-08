@@ -1,0 +1,120 @@
+\documentclass[openany]{fast-nuces-bs}% openany: no blank page before a chapter
+
+\usepackage{blindtext}
+\usepackage{mathptmx}% Times Roman font
+\usepackage[T1]{fontenc}
+\usepackage{lipsum}
+\usepackage{sectsty}
+\usepackage{tikz-uml}
+\usepackage{titlesec}
+% Packages for tables and figure placement (no change to the template's formatting)
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{float}
+\usetikzlibrary{shapes.geometric, arrows.meta, positioning, fit}
+% Page filling: end short pages with space at the bottom instead of stretching
+% gaps into the text, and let figures and tables fill the space around them.
+\raggedbottom
+% Normal (single) line spacing; the template class sets \linespread{1.5}.
+\linespread{1.0}
+% Tighter spacing between list items
+\usepackage{enumitem}
+% Keep every figure and table inside the section that describes it
+\usepackage[section]{placeins}
+\setlist{itemsep=2pt, parsep=0pt, topsep=4pt}
+\renewcommand{\topfraction}{0.9}
+\renewcommand{\bottomfraction}{0.8}
+\renewcommand{\textfraction}{0.07}
+\renewcommand{\floatpagefraction}{0.75}
+\setcounter{topnumber}{3}
+\setcounter{bottomnumber}{2}
+\setcounter{totalnumber}{4}
+
+% Information about the Thesis
+% -----------------------------------------------------------------------------
+% (All are compulsory, do not delete any line other than author Information)
+% For e.g., usually there are 3 students in a group, so leave authorone,
+% authortwo, and authorthree, and delete authorfour.
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\department{Department of Computer Science}
+\faculty{Computer Science}
+\degreeyear{2026}
+\degreemonth{December}
+\degreename{Software Engineering}
+\campuscity{Peshawar}
+\authorone{Khushal Das}{22P-9341}
+\authortwo{Sami Ullah}{22P-9323}
+%\authorthree{John Carter}{p14-5678}
+%\authorfour{John Cena}{p15-6789}
+\supervisor{Dr. Omar Usman Khan}
+\sessionduration{2022-2026}
+% No co-supervisor for this project: the line is commented out so that the
+% title page and the certificate show only the supervisor.
+%\cosupervisor{Dr. Omar Usman Khan}
+\deanname{Dr. Hasina Khatoon}
+\directorname{Dr. Tariq Khan}
+\hodname{Dr. Qasim Jan}
+\fypcoordinatorname{Riaz Nawab}
+\title{Agent Based Vision-Mixer for Video Broadcasts}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% Former document starts below this
+\begin{document}
+
+\begin{acknowledgements}
+First of all we thank Allah Almighty, who gave us the patience to finish this
+work. We are grateful to our supervisor, Dr.~Omar Usman Khan, for his guidance
+and feedback during both semesters of the project.
+
+We thank the Department of Computer Science, FAST-NUCES Peshawar, for the
+facilities and support it provided, and everyone who helped us obtain the
+recordings of the six campus cameras that became our data set. Finally, we thank
+our families for their encouragement throughout our degree.
+\end{acknowledgements}
+
+\begin{abstract}
+On a campus or in a city, a vehicle drives through the views of many surveillance
+cameras. Following it means switching between feeds by hand, and getting a video
+of its whole route means searching every camera's recording and cutting the clips
+together. This project automates both jobs. We built an agent-based vision mixer
+that watches six cameras at the same time, gives every vehicle one identity across
+all of them, keeps the camera with the best view of a chosen vehicle on screen,
+and on request produces a single video of the vehicle's journey and emails it.
+Vehicles are detected with YOLOv8, tracked inside each camera with DeepSORT and
+described by a ResNet50-IBN re-identification network; cosine similarity between
+these appearance vectors, together with the cameras' overlap zones, the campus
+driving route and a shared clock, decides which sightings belong to the same
+vehicle, while a switching agent built on a Dynamic Bayesian Network chooses the
+live camera and FFmpeg stitches the clips for a web dashboard. Both deep models
+were adapted to our cameras on a free cloud GPU without hand labelling: detector
+recall on unseen footage rose from 69\% to 87\%, cross-camera re-identification
+rank-1 accuracy from 0.77 to 0.91, and training the network together with a
+recurrent network (GRU) raised the accuracy for a single far-away crop from 0.43
+to 0.64. The complete system runs on an ordinary laptop without a GPU, and 86 of
+its 87 automated tests pass; the remaining one is a speed target that the
+requirements tie to GPU hardware.
+\end{abstract}
+
+\include{chapter1/chapter1}
+\include{chapter2/chapter2}
+\include{chapter3/chapter3}
+\include{chapter4/chapter4}
+\include{chapter5/chapter5}
+\include{chapter6/chapter6}
+\include{chapter7/chapter7}
+\include{chapter8/chapter8}
+\include{chapter9/chapter9}
+\include{chapter10/chapter10}
+\include{chapter11/chapter11}
+\include{conclusions/conclusions}
+
+\appendix
+\include{appendix1/appendix1}
+
+\bibliographystyle{plain}
+\bibliography{bib}
+\addcontentsline{toc}{chapter}{References}
+
+\end{document}

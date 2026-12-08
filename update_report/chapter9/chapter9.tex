@@ -1,0 +1,266 @@
+\chapter{Cross-Camera Identity and Camera Switching\label{ch:crosscam}}
+
+\section{Overview}
+
+This chapter describes how the system decides that sightings on different cameras
+belong to the same vehicle, and how it decides which camera to show for a vehicle
+the operator follows. The first part was by far the hardest problem of the project.
+Our first version used only the rule from the SRS (compare features, and give the
+best match's ID if the similarity is above a threshold), and in practice the same car
+regularly received a new ID on almost every camera. Most of the work of FYP-II went
+into the rules described below.
+
+\section{A Shared Clock for All Cameras}\label{sec:clock}
+
+Every rule that uses time between cameras needs the cameras to agree on the time.
+Ours did not. Each camera burns its own clock into the picture, and two of them,
+C41 and C51, run 7~minutes 28~seconds fast. We confirmed this with a car that
+appears on C41 at 08:13:43 by its own clock and at the same moment on C61, whose
+clock reads 08:06:14. Before this was fixed, C41 and C51 were effectively seven and a
+half minutes ahead of the other cameras, and every comparison of times between them
+and the rest of the network was wrong.
+
+The system therefore plays all six cameras on one shared clock. Each recording is
+positioned so that the same real moment plays on every camera at the same time, and
+that moment is labelled 08:00:00. The camera's own clock is covered with a black box
+on the live view and on replay clips, and the shared time is written in its place.
+When the first recording ends, all cameras restart together, so they never drift
+apart. All times in the system (the log, journeys, hand-off gaps and learned drive
+times) are on this shared clock.
+
+\section{The Basic Identity Rule}
+
+When a track has its first ReID sample, its feature vector is compared with every
+vehicle in the gallery (up to 30 stored vectors per vehicle, scored by the mean of
+its three best matches). Among the vehicles that reach the similarity threshold of
+0.64 and pass the colour and type check below, the one with the \emph{highest}
+similarity gives its ID. If none qualifies, a new ID is created (FR-RI-03). Every
+vector is stored in the database with its ID (FR-RI-04).
+
+Two further rules keep this honest:
+
+\begin{itemize}
+	\item \textbf{One vehicle, one place.} An ID that was seen on another camera less
+	than 2~seconds ago, on a camera that does not overlap this one, is in use. A new
+	track can take it only if its similarity is clearly higher (by 0.05) than that of
+	the track holding it, and two tracks of the same camera can never share an ID.
+	\item \textbf{Late features.} A moving vehicle that still has no usable crop after
+	3~seconds, because it is small or the ReID queue is busy, gets a provisional new
+	ID so that it can be shown. Its first real samples are then compared with the
+	gallery, and if they match a known vehicle the two IDs are merged.
+\end{itemize}
+
+\subsection{Colour and Type}
+
+Appearance features sometimes rate two different cars of the same model as very
+similar. As a second opinion, every vehicle also gets a colour name and a type. The
+colour is read from the crop in the LAB colour space after removing the camera's own
+tint, which the system estimates from the grey and white vehicles it has seen on
+that camera. The type comes from the detector's class votes. A stored vehicle whose
+colour or type clearly differs from the new track cannot give it its ID, however
+close the features are. Neutral shades (white, silver, grey, black) are allowed to
+differ by two steps, because one of our gate cameras is darker and turns white cars
+grey; white against black, or a neutral colour against a real colour, still rules a
+match out. Cars, trucks and buses count as one group, because the detector calls
+some pickups and SUVs ``truck''; a motorcycle never matches a car. On 341 tracklets of
+our cameras, the colour check blocked 0--1\% of real same-car pairs and 13--18\% of
+look-alike different cars that passed an appearance threshold of 0.60.
+
+\section{Overlap Zones}
+
+Some of our cameras watch the same place. C11 and C21 both look at the main gate,
+and C41, C51 and C61 all see the far end of the car park. In these zones one car can
+be visible on two or three cameras at the same moment, often at very different
+sizes: in one case a silver car was about 20~pixels wide on C41 and 250~pixels on
+C51, and the appearance similarity between the two views was only 0.20. Appearance
+cannot match such a pair, but time can.
+
+When a new track appears on a camera and no stored vehicle passes the appearance
+threshold, the system looks at the vehicles seen on the overlapping cameras in the
+last 3~seconds. If there is exactly one, and its colour and type do not conflict
+and its features are not completely different (similarity at least 0.21), the new
+track gets its ID. If there are several, the one whose features are clearly closest
+is chosen; otherwise the one that came into view on the other camera within
+6~seconds of this track, because the same car enters both views at about the same
+time. If none of these decides, no link is made, because a wrong ID is worse than a
+duplicate one.
+
+The same idea is also applied afterwards. Two different IDs that are in view on two
+overlapping cameras, came into view within 6~seconds of each other and stay in view
+together for at least 4~seconds are one vehicle, provided each is the other's only
+such partner and their colour and type agree; the younger ID is then merged into the
+older one.
+
+\section{The Driving Route}
+
+The overlap rule does not help when a car leaves one camera and appears in another a
+few seconds later. On our campus, however, vehicles do not move at random. They come
+in through the gate and pass the cameras in a fixed order,
+\[
+	\text{C11} \rightarrow \text{C21} \rightarrow \text{C31} \rightarrow \text{C41}
+	\rightarrow \text{C51} \rightarrow \text{C61},
+\]
+and leave the same way in the opposite direction. This is the strongest
+information the system has whenever the front of a car is seen on one camera and its
+back on the next, a case in which appearance similarity is only about 0.2 to 0.3.
+
+\subsection{Who Can Be the Vehicle Arriving Here?}
+
+When a vehicle leaves a camera it is put on a waiting list for the neighbouring route
+cameras. A new track on a camera can be linked to a waiting vehicle when:
+
+\begin{itemize}
+	\item the vehicle was last seen on the previous camera of the route (in either
+	direction), or one camera further back in case one camera missed it, within
+	5~minutes per camera;
+	\item or it was seen on the \emph{next} camera within the last 20~seconds, because
+	where two views meet the next camera sometimes sees the car first (for C51 and
+	C61 this happened for about half of the vehicles in our recorded sightings);
+	\item it is not still visible on a camera two or more steps away, because a camera
+	can only be skipped by a vehicle that has really left;
+	\item its colour and type do not conflict and its features are not completely
+	different (similarity at least 0.21).
+\end{itemize}
+
+\subsection{Choosing Among Several Candidates}
+
+If several waiting vehicles qualify, the features decide only when they are clearly
+informative: the best candidate must reach a similarity of 0.40 and beat the second
+by 0.08. Below 0.40 the differences between candidates are mostly noise, since the
+front and the rear of one car already score around 0.24. In that case the system
+picks the vehicle whose time since leaving best fits the usual drive time between the
+two cameras. That drive time starts at 15~seconds per camera and, once five vehicles
+have been matched on a camera pair, becomes the median of the last 50 matched
+vehicles on that pair. This prevents a car that parked on the way from taking the ID
+of every car that arrives after it.
+
+An appearance match always has priority when it fits the route. A match with a
+vehicle that cannot be here according to the route wins only if its similarity is
+higher than the route candidate's by 0.15. Finally, an ID given by timing alone is
+checked again on the track's next two ReID samples; if another vehicle that timing
+allows matches clearly better, the ID is corrected.
+
+Figure~\ref{fig:id-flow} summarises the order in which the rules are applied when a
+new track needs an ID.
+
+\begin{figure}[!htbp]
+	\centering
+	\begin{tikzpicture}[
+		every node/.append style={execute at begin node=\setstretch{1}},
+		dec/.style={draw, diamond, aspect=2.6, fill=orange!10, align=center, font=\footnotesize, inner sep=1pt, text width=3.4cm},
+		act/.style={draw, rounded corners, fill=blue!6, align=center, font=\footnotesize, text width=3.2cm, minimum height=0.9cm},
+		arr/.style={-{Stealth[length=2.2mm]}, thick},
+		lab/.style={font=\scriptsize}]
+		\node[act] (start) at (0,0) {New track needs an ID};
+		\node[dec] (feat) at (0,-2.1) {Stored vehicle with similarity $\geq$ 0.64 and matching colour/type?};
+		\node[dec] (ovl) at (0,-4.9) {One vehicle on an overlapping camera right now?};
+		\node[dec] (route) at (0,-7.7) {A waiting vehicle from a neighbouring route camera?};
+		\node[act] (new) at (0,-10.3) {Create a new ID};
+		\node[act] (giveF) at (6.4,-2.1) {Give the highest-scoring vehicle's ID (unless a route candidate is 0.15 better placed)};
+		\node[act] (giveO) at (6.4,-4.9) {Give that vehicle's ID};
+		\node[act] (giveR) at (6.4,-7.7) {Give the best-fitting vehicle's ID (features $\geq$ 0.40, else drive time)};
+		\node[act] (check) at (6.4,-10.3) {Re-check on the next 2 samples; merge later if route or overlap shows the same car};
+		\draw[arr] (start) -- (feat);
+		\draw[arr] (feat) -- node[lab, right]{no} (ovl);
+		\draw[arr] (ovl) -- node[lab, right]{no} (route);
+		\draw[arr] (route) -- node[lab, right]{no} (new);
+		\draw[arr] (feat) -- node[lab, above]{yes} (giveF);
+		\draw[arr] (ovl) -- node[lab, above]{yes} (giveO);
+		\draw[arr] (route) -- node[lab, above]{yes} (giveR);
+		\draw[arr] (giveO.east) -- ++(0.45,0) |- (check.east);
+		\draw[arr] (giveR) -- (check);
+		\draw[arr] (new) -- (check);
+	\end{tikzpicture}
+	\caption{Order in which the identity rules are applied to a new track.}
+	\label{fig:id-flow}
+\end{figure}
+
+\subsection{Merging Along the Route Afterwards}
+
+Even with these rules, a car sometimes gets a new ID on the next camera, for example
+when its first crop was too small to compare and two cars arrived together. A
+separate check therefore looks back over the last five minutes. Two IDs are merged
+into one when all of the following hold: both belong to moving vehicles; the new ID's
+first camera is the next (or the one after next) route camera from where the old ID
+was last seen, within the drive time; together they still drive one way along the
+route, with no back and forth; they were never on two non-overlapping cameras at the
+same moment; their colour and type agree; their stored appearances reach a
+similarity of at least 0.50; and each is the other's best such match by a clear
+margin. The younger ID is merged into the older, so that the vehicle keeps one ID for
+its whole journey.
+
+\subsection{An Example}
+
+One case from testing shows why all of these rules are needed. A dark car driving
+into the far car park was visible at the same moment on C41, C51 and C61. Before C61
+was listed as overlapping with C41 and C51, each of the three cameras made its own
+decision, and the car ended up with three different IDs (VH-22691, VH-22685 and
+VH-22678), each taken from a different, older vehicle by the route rule. With C61
+added to the overlap zones and the arrival-time tie-break described above, the same
+situation produced one ID on all three cameras in our tests. In the same test, one vehicle kept a
+single ID from C11 through C31 and C41 to C61.
+
+\section{The Camera Switching Agent}\label{sec:switching}
+
+When the operator clicks a vehicle, a switching agent is created for it. On every
+analysis cycle each camera that currently sees the vehicle receives a score, and the
+agent decides which camera should be on screen.
+
+\subsection{Scoring a View}
+
+The SRS defines the score of a camera as the vehicle's share of the frame weighted by
+the camera's resolution (FR-CS-01):
+\begin{equation}
+	\text{score} = \frac{\text{bbox area}}{\text{frame area}} \times w_r ,
+\end{equation}
+where $w_r$ grows with the square root of the camera's pixel count. In practice a big
+box is not always a good view: a car can be large but cut in half by the frame edge,
+or hidden behind another car. The final system therefore uses a \emph{visibility}
+score,
+\begin{equation}
+	v = \text{size} \times \text{whole} \times \text{unhidden} \times \text{shape} \times \text{sharp} \times w_r ,
+\end{equation}
+clamped to the range 0--1. \emph{Size} grows with the box until the square root of
+its share of the frame area reaches 0.25; \emph{whole} drops when the box touches the frame edge;
+\emph{unhidden} drops when a box lower in the frame (and so nearer to the camera)
+covers it; \emph{shape} drops for very flat or very tall boxes, which are usually
+partial views; and \emph{sharp} drops for motion-blurred crops. A camera's score is
+the mean of its best few frames, so that one lucky frame does not decide.
+
+\subsection{Dynamic Bayesian Network}
+
+Scores jump from frame to frame, and switching on every jump would make the view
+flicker. The agent therefore keeps a belief $b_c$ for every camera $c$, the
+probability that it is the best view, and updates it like a hidden Markov model, the
+simplest form of Dynamic Bayesian Network \cite{murphy2002dbn}. With $n$ cameras, a
+probability $p = 0.85$ that the best camera stays the same from one cycle to the
+next, and scores $s_c$, the update is
+\begin{align}
+	\hat{b}_c &= p\, b_c + (1 - b_c)\,\frac{1 - p}{n - 1}, \\
+	b'_c &= \frac{\hat{b}_c\, e^{g\, s_c}}{\sum_k \hat{b}_k\, e^{g\, s_k}},
+\end{align}
+where $g = 8$ controls how strongly a score counts as evidence (FR-CS-02).
+
+\subsection{Hysteresis, Frame Buffer and Fallback}
+
+A switch happens only when a candidate camera beats the active one by the hysteresis
+margin of 0.15 (FR-CS-03) and keeps doing so for 5 consecutive analysis cycles
+(FR-CS-04); a single cycle in which it falls behind resets the count. In an overlap
+zone only the higher-scoring camera is shown and the other is suppressed (FR-CS-05).
+If the active camera loses the vehicle for 3 cycles, the agent switches straight to
+the best remaining camera without waiting for the buffer (FR-CS-06). When the vehicle
+leaves every camera, the dashboard shows it as ``searching'' together with the
+cameras the route says it is expected on next, and switches automatically when it
+reappears. Every switch is stored with its reason and announced with a banner in the
+live view (FR-UI-03).
+
+\section{Limitations}
+
+The identity rules are tuned to one site with a clear route. A site where vehicles can
+enter a camera from many directions would need learned entry and exit zones, as in
+the camera link models of Chapter~\ref{ch:lit-review}. When two similar cars leave a
+camera within a few seconds of each other and appearance cannot separate them, the
+timing rules can still swap their IDs. And none of the rules can be fully evaluated
+without ground truth: we know from the logs and from watching the system how often
+the rules link vehicles, but not the exact share of journeys that keep one ID from
+start to end (NFR-R-01).

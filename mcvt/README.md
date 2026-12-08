@@ -1,4 +1,4 @@
-# MCVT — Multi-Camera Vehicle Tracking System
+# MCVT â€” Multi-Camera Vehicle Tracking System
 
 Agent-based vision mixer from the SRS: every vehicle in every camera is detected
 (YOLOv8), tracked inside each camera (DeepSORT), re-identified across cameras
@@ -10,18 +10,18 @@ vehicle in time order (FFmpeg, overlaps removed) and emails it (SMTP).
 
 ```
  cameras (files / RTSP)                                     browsers
-        │                                                       ▲
-        ▼                                                       │ ws:// (JSON + JPEG frames)
- ┌───────────────────────────── Python AI engine ─────────┐  ┌──┴──────────────────────┐
- │ camera readers → YOLOv8 → DeepSORT (per camera)         │  │ PHP WebSocket hub        │
- │   → ResNet-IBN ReID → global ids (feature DB)           │──▶ (web/bin/ws-server.php)  │
- │   → camera scoring + DBN switching (per followed car)   │◀── focus commands           │
- │   → journey worker: FFmpeg stitch + SMTP email          │  └─────────────────────────┘
- └──────────────┬──────────────────────────────────────────┘  ┌─────────────────────────┐
-                └──────── SQLite (storage/mcvt.sqlite) ───────▶ PHP web app + REST API   │
-                                                               │ login, vehicles, details,│
-                                                               │ journey requests, media  │
-                                                               └─────────────────────────┘
+        â”‚                                                       â–²
+        â–¼                                                       â”‚ ws:// (JSON + JPEG frames)
+ â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ Python AI engine â”€â”€â”€â”€â”€â”€â”€â”€â”€â”  â”Œâ”€â”€â”´â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”
+ â”‚ camera readers â†’ YOLOv8 â†’ DeepSORT (per camera)         â”‚  â”‚ PHP WebSocket hub        â”‚
+ â”‚   â†’ ResNet-IBN ReID â†’ global ids (feature DB)           â”‚â”€â”€â–¶ (web/bin/ws-server.php)  â”‚
+ â”‚   â†’ camera scoring + DBN switching (per followed car)   â”‚â—€â”€â”€ focus commands           â”‚
+ â”‚   â†’ journey worker: FFmpeg stitch + SMTP email          â”‚  â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜
+ â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”¬â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜  â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”
+                â””â”€â”€â”€â”€â”€â”€â”€â”€ SQLite (storage/mcvt.sqlite) â”€â”€â”€â”€â”€â”€â”€â–¶ PHP web app + REST API   â”‚
+                                                               â”‚ login, vehicles, details,â”‚
+                                                               â”‚ journey requests, media  â”‚
+                                                               â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜
 ```
 
 The deep-learning pipeline is Python (PyTorch/Ultralytics, as the SRS requires);
@@ -31,12 +31,12 @@ the web application, REST API and WebSocket server are PHP (no Composer packages
 
 | Path | What it is |
 |---|---|
-| `config.yaml` | the single configuration file (thresholds, cameras, ports, SMTP host …) |
+| `config.yaml` | the single configuration file (thresholds, cameras, ports, SMTP host â€¦) |
 | `.env` | secrets: `ENGINE_TOKEN`, `SMTP_USER`, `SMTP_PASSWORD` (see `.env.example`) |
 | `schema.sql` | database schema shared by Python and PHP |
 | `engine/mcvt/` | detector, tracker, ReID model + extractor, matcher, switching, stitcher, email, pipeline |
 | `engine/models/` | `yolov8n/s/m.pt`, `veri_sbs_R50-ibn.pth` |
-| `engine/tests/` | pytest suite — one test per case in `test_cases.pdf` |
+| `engine/tests/` | pytest suite â€” one test per case in `test_cases.pdf` |
 | `web/lib/` | `WsServer.php` (RFC 6455 hub), `App.php` (config/db/auth), `Yaml.php` |
 | `web/public/` | dashboard (`index.php`), `login.php`, `api/*.php`, `media.php`, assets |
 | `storage/` | database, thumbnails, journey videos, analysis streams, logs (outside the web root) |
@@ -45,7 +45,7 @@ the web application, REST API and WebSocket server are PHP (no Composer packages
 
 * Python 3.9+ and `pip install -r requirements.txt` (an NVIDIA GPU + CUDA torch is recommended)
 * PHP 8.1+ with `pdo_sqlite` (XAMPP's PHP works)
-* FFmpeg — the `imageio-ffmpeg` package ships one, or put `ffmpeg` on PATH
+* FFmpeg â€” the `imageio-ffmpeg` package ships one, or put `ffmpeg` on PATH
 
 ## First run
 
@@ -62,7 +62,7 @@ python engine/prepare_streams.py
 start.bat
 ```
 
-Then open <http://127.0.0.1:8080> and sign in. `start.bat` opens three windows:
+Then open <http://127.0.0.1:8081> and sign in. `start.bat` opens three windows:
 the WebSocket hub, the web server and the AI engine. To start them by hand:
 
 ```bash
@@ -81,10 +81,10 @@ and the live view use those copies, which keeps a CPU-only laptop responsive.
 Journey videos are still cut from the full-quality originals. Turn it off with
 `cameras.analysis.enabled: false`.
 
-## Cameras — nothing is hard-coded
+## Cameras â€” nothing is hard-coded
 
 * Every file matching `cameras.discover.pattern` in `cameras.discover.directory`
-  becomes a camera; its id comes from the file name (`camera_c21.mp4 → C21`).
+  becomes a camera; its id comes from the file name (`camera_c21.mp4 â†’ C21`).
 * Add RTSP cameras under `cameras.sources` (optionally with `analysis_source`
   set to the camera's sub-stream URL).
 * Resolution, FPS and the resolution weight `w_r` are read from the streams;
@@ -96,7 +96,7 @@ Journey videos are still cut from the full-quality originals. Turn it off with
 * **Live vehicles**: every vehicle currently in view: type, colour, parked/moving, cameras.
 * **Click a vehicle** (in the list or its box on the video) to open its details and
   **follow it across all cameras**. A banner announces every automatic camera switch.
-* **Request full video → Send** (3 clicks from the live view) builds the journey
+* **Request full video â†’ Send** (3 clicks from the live view) builds the journey
   video and emails it. Leave the address empty to only build it for download.
 * **All vehicles** searches history; **Requests** lists journey jobs with download links.
 
@@ -135,15 +135,27 @@ different cameras, which helps you tune the hand-off thresholds.
 
 ## Email
 
-Put the SMTP account in `.env`:
+Journey videos are sent over **SMTP** (STARTTLS on port 587 by default, or SSL on 465).
+Set up the sending account once:
 
-```
-SMTP_USER=you@gmail.com
-SMTP_PASSWORD=your-app-password
+```bash
+python engine/email_setup.py
 ```
 
-The host, port and TLS mode are set under `email` in `config.yaml`. A wrong
-password is reported in the log panel and on the request; it never stops tracking.
+It asks for the provider (Gmail, Outlook, Yahoo or any SMTP server), the sending address and
+its password (typed hidden), checks the login with the server, saves it in `.env` and sends a
+test email. For Gmail, turn on 2-Step Verification and use an **App Password**
+(https://myaccount.google.com/apppasswords), not the normal password. The running engine reads
+`.env` again for every email, so no restart is needed. To test the saved account later:
+
+```bash
+python engine/email_setup.py --test you@example.com
+```
+
+Server, port and TLS mode are under `email` in `config.yaml` (or `SMTP_HOST`, `SMTP_PORT`,
+`SMTP_SECURITY` in `.env`). A video larger than `email.max_attachment_mb` (25 MB, Gmail's limit)
+is not attached; the email then says to download it from the dashboard's Requests tab. A wrong
+password or a missing account is reported on the request and in the log panel; it never stops tracking.
 
 ## Tests
 
@@ -154,7 +166,7 @@ cd engine && python -m pytest tests -v
 All 20 cases in `test_cases.pdf` are covered: TC-VD-01..05, TC-CS-01..05,
 TC-RI-01..05 and TC-VE-01..05. Detection and ReID tests use frames from the
 dataset. Email tests run against a local fake SMTP server, so no real mail is sent.
-TC-RI-05 (≤ 30 ms per crop) is marked *expected to fail* on CPU-only machines,
+TC-RI-05 (â‰¤ 30 ms per crop) is marked *expected to fail* on CPU-only machines,
 because the SRS ties that figure to a GPU.
 
 ## Requirement map
@@ -163,7 +175,7 @@ because the SRS ties that figure to a GPU.
 |---|---|
 | FR-VD-01..05 | `engine/mcvt/detector.py` (batched over all cameras, class + confidence filter) |
 | FR-TR-01..04 | `engine/mcvt/tracker.py` (DeepSORT, Kalman prediction, max_age) |
-| FR-RI-01..05 | `reid/resnet_ibn.py`, `reid/extractor.py`, `matcher.py` (cosine ≥ 0.75, persistent gallery) |
+| FR-RI-01..05 | `reid/resnet_ibn.py`, `reid/extractor.py`, `matcher.py` (cosine â‰¥ 0.75, persistent gallery) |
 | FR-CS-01..06 | `switching.py` (score, DBN belief, hysteresis, frame buffer, overlap, fallback) |
 | FR-UI-01..04 | `web/public/index.php`, `assets/app.js` |
 | FR-VS-01..05 | `stitcher.py`, `jobs.py` (clip index = `sightings` table) |
@@ -193,7 +205,7 @@ embeddings, and all models run on the GPU. Motion-gated scheduling
 * YOLOv8 detects every vehicle. A vehicle is reported only while it is **moving**:
   each camera reader keeps a background model on every video frame, and a detection
   counts as moving when enough of the pixels in its box change
-  (`detection.motion_box_fraction`). On these cameras, moving cars score 0.11–0.16 and
+  (`detection.motion_box_fraction`). On these cameras, moving cars score 0.11â€“0.16 and
   parked cars 0.00. A vehicle that stops for `detection.stopped_after_seconds` is
   hidden again but keeps its ID.
 * The AI analyses each camera a few times per second on a CPU. To keep boxes exactly on
@@ -201,7 +213,7 @@ embeddings, and all models run on the GPU. Motion-gated scheduling
   time. Every frame then lies between two AI results, and its boxes are interpolated
   between them. Set the delay to 0 for no delay; boxes then follow by optical flow and
   are less exact.
-* **One continuous box per vehicle.** At 1–2 AI checks per second a car driving towards a
+* **One continuous box per vehicle.** At 1â€“2 AI checks per second a car driving towards a
   camera moves and grows too much between checks for DeepSORT's box overlap, so it gets a
   new track. A new track that appears where a moving vehicle's lost track should be now
   (same direction and speed, similar size and colour; `tracking.link_*`) continues that
@@ -221,12 +233,12 @@ embeddings, and all models run on the GPU. Motion-gated scheduling
   the same global ID in both.
 * When it leaves every camera the dashboard shows "searching" with the learned next cameras.
   Each new moving vehicle is checked against it (logged as `Checked VH-x on C61 against
-  followed VH-y: similarity …`). A match switches the view to that camera.
+  followed VH-y: similarity â€¦`). A match switches the view to that camera.
 * A followed vehicle can match below `follow_threshold` (down to `follow_min_similarity`)
   only when the candidate is closer to it than to any other vehicle by `follow_margin`.
-* Limit: on these cameras the same car seen from another camera scores 0.44–0.68 with the
+* Limit: on these cameras the same car seen from another camera scores 0.44â€“0.68 with the
   VeRi ResNet-IBN model, while a different white car scored 0.53, so a hand-off is found in
-  roughly half of the passes of the test car (C21 → C61, ~42 s). A ReID model fine-tuned on
+  roughly half of the passes of the test car (C21 â†’ C61, ~42 s). A ReID model fine-tuned on
   these cameras, or a GPU (more samples per car), would raise this.
 
 ### Complete journey and replay
@@ -235,8 +247,8 @@ Click a vehicle's box (or its card in the gallery) to follow it. While it is fol
 - The main view switches live to its best camera, and when it leaves every camera, to the next camera it shows up on.
 - **Complete journey** in the side panel lists every camera visit in order: entry and exit times,
   how long it stayed, and the time between cameras. The current camera is marked LIVE.
-- **▶ Replay journey** (or a click on one visit) plays the recorded video of each camera it passed,
-  in order. The view switches camera along its path, with the vehicle's box drawn on top (1×/2×/4×,
+- **â–¶ Replay journey** (or a click on one visit) plays the recorded video of each camera it passed,
+  in order. The view switches camera along its path, with the vehicle's box drawn on top (1Ã—/2Ã—/4Ã—,
   previous/next camera, "Back to live").
 
 The engine stores each visit's analysed video file and the vehicle's boxes in it (`sightings.media`,
@@ -249,7 +261,7 @@ small files.
 1. A new moving vehicle's crop goes through ResNet-IBN, which gives a 2048-value appearance vector
    (shape, body style, i.e. the model of the car), plus its **colour** and **type** (the detector's class).
 2. The vector is compared with every vehicle stored in the feature database (`embeddings` table).
-   The best match above the threshold gives it that vehicle's ID; otherwise it gets a new `VH-…` ID.
+   The best match above the threshold gives it that vehicle's ID; otherwise it gets a new `VH-â€¦` ID.
    The vector, colour and type are stored in the database (`embeddings`, and `vehicles.color` / `vehicles.vclass`).
 3. A stored vehicle whose colour or type clearly differs cannot give its ID, even when the features
    are close: white vs black, red vs silver, car vs motorcycle. Neighbouring shades
@@ -258,8 +270,8 @@ small files.
 
 Colour is named after removing each camera's tint (C31/C41 are strongly blue). The engine learns
 that tint from the vehicles it sees and saves it in `storage/color_cast.json`. Settings are in
-`reid.attributes` in config.yaml. Measured on 341 tracklets: colour blocks 0–4% of true
-same-car matches and 14–24% of wrong look-alike matches.
+`reid.attributes` in config.yaml. Measured on 341 tracklets: colour blocks 0â€“4% of true
+same-car matches and 14â€“24% of wrong look-alike matches.
 
 ### Adapting ReID to these cameras
 
@@ -276,7 +288,7 @@ python engine/training/train_reid_adapter.py --dims 512 --reg 0.3 --final  # ~5 
    and save up to 4 whole-vehicle crops each (`storage/training/reid`).
 2. `train_reid_adapter.py`: links identities across cameras automatically: tracklets of
    overlapping cameras at the same moment, plus mutual-best pairs that leave one camera and
-   enter another within 2 minutes. It fits an LDA projection (2048 → 512-d) that keeps
+   enter another within 2 minutes. It fits an LDA projection (2048 â†’ 512-d) that keeps
    what separates vehicles and drops what changes between views. It holds out the later
    40% of the video for testing. Match thresholds are converted to the new similarity
    scale (same share of different-vehicle pairs accepted) and stored with the adapter.
@@ -284,12 +296,12 @@ python engine/training/train_reid_adapter.py --dims 512 --reg 0.3 --final  # ~5 
 
 Measured (341 tracklets, held-out part of the video):
 
-| Features | C11↔C21 same-car retrieval rank-1 / mAP | real hand-offs C21→C41/C61 (6 pairs checked by eye), mean rank |
+| Features | C11â†”C21 same-car retrieval rank-1 / mAP | real hand-offs C21â†’C41/C61 (6 pairs checked by eye), mean rank |
 |---|---|---|
 | plain ResNet-IBN | 0.74 / 0.85 | 14.0 |
 | + adapter (LDA512) | 0.92 / 0.94 | 12.0 |
 
-Removing each camera's mean feature helped C11↔C21 but hurt the real hand-offs, so it is
+Removing each camera's mean feature helped C11â†”C21 but hurt the real hand-offs, so it is
 not used. The hand-off gain is small: only 10 cross-camera pairs could be mined from timing.
 More footage, or a few hand-confirmed hand-offs, would improve it.
 
@@ -299,14 +311,14 @@ The models share 4 cores with video decoding, so the engine controls who gets th
 
 | Setting | Why |
 |---|---|
-| `detection.cpu_threads: 4`, `reid.cpu_threads: 1` | ResNet-IBN (~1 s/crop) running beside YOLOv8 with all threads made YOLOv8 take ~900 ms/frame; now ~170–290 ms |
-| `reid.worker_batch: 1` | a moving car without an ID is always embedded next (an 8-crop batch made it wait 8–10 s) |
+| `detection.cpu_threads: 4`, `reid.cpu_threads: 1` | ResNet-IBN (~1 s/crop) running beside YOLOv8 with all threads made YOLOv8 take ~900 ms/frame; now ~170â€“290 ms |
+| `reid.worker_batch: 1` | a moving car without an ID is always embedded next (an 8-crop batch made it wait 8â€“10 s) |
 | `reid.parked_samples`, `verify_samples`, `samples_per_visit` | ReID time goes to moving vehicles, not parked ones |
 | `detection.motion_mask_fps: 6` | the background model on every frame of 6 cameras cost 1.3 cores |
 | `pipeline.motion_blob_fraction` | a camera is analysed when a car-sized blob moves (or a moving vehicle is on it), not because of parked cars the tracker lost |
 | `reid.load_gallery_on_start: false` | replayed videos start with an empty gallery; reloading earlier runs (same cars under many IDs) caused false matches |
 
-The engine logs its speed every minute (`Speed: YOLOv8 … ms/frame, ReID … ms/crop, AI checks/s …`).
+The engine logs its speed every minute (`Speed: YOLOv8 â€¦ ms/frame, ReID â€¦ ms/crop, AI checks/s â€¦`).
 
 ## Known limitations
 

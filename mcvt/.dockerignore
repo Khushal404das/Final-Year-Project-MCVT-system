@@ -1,0 +1,10 @@
+# Keep the image small and free of secrets
+.env
+storage/
+__pycache__/
+*.pyc
+.pytest_cache/
+engine/models/*.pth
+engine/models/*.npz
+config.before_*.yaml
+docker/.env

@@ -12,7 +12,7 @@ paths:
 
 server:
   web_host: 127.0.0.1
-  web_port: 8080
+  web_port: 8081
   ws_host: 127.0.0.1
   ws_port: 8090
   # Browser-facing WebSocket URL. Empty = ws://<host of the web page>:<ws_port>
@@ -110,6 +110,21 @@ detection:
   # Measured on 90 frames of our cameras (vs yolov8m @1280 reference, 402 vehicles):
   # 0.70 (YOLO default) 17 double boxes, recall 0.965 | 0.50 15, 0.965 | 0.40 6, 0.963 | 0.30 5, 0.953
   nms_iou: 0.40
+  # Scene-aware NMS (engine/mcvt/scene_nms.py): the IoU at which two boxes are ONE vehicle is not one
+  # number but follows each pair's position and background. nms_iou above is the base (both moving,
+  # near the camera). far_gain is added toward the top of the frame (far cars are drawn small and
+  # packed together), parked_gain when both boxes are background, and a
+  # moving box over a parked one needs passing_iou (a car driving past a parked car is two cars).
+  # YOLOv8's own NMS then runs at model_iou (only near-identical boxes). The duplicate-track check
+  # (tracking.duplicate_iou) uses the same rule. enabled: false = one global nms_iou as before.
+  scene_nms:
+    enabled: true
+    model_iou: 0.85
+    far_gain: 0.25
+    parked_gain: 0.0           # 0: big overlaps in the C41/C51 car parks were one box around several parked cars
+    passing_iou: 0.75
+    max_iou: 0.90
+    container_cover: 0.8       # a box with 2+ other vehicle boxes >= 80% inside it is removed (multi-car box)
   # Only moving vehicles are shown, re-identified and listed. Parked cars are still
   # tracked internally so they appear as soon as they start to drive.
   moving_only: true
@@ -154,6 +169,9 @@ tracking:                     # DeepSORT (FR-TR-01..04)
   duplicate_iou: 0.6
   duplicate_checks: 1         # the C21 case overlapped (IoU 0.67) on a single AI check only
   duplicate_young_seconds: 6.0
+  # The SAME box twice (IoU >= this, similar colours) is one vehicle even when it is parked or both
+  # tracks are old (a parked car on C51 was boxed twice and got two ids). 0 = off.
+  duplicate_same_box_iou: 0.8
   # Appearance descriptor fed to DeepSORT: reid | histogram | auto
   # auto = ResNet-IBN embeddings on GPU, colour histograms on CPU-only machines
   appearance: auto
@@ -281,6 +299,18 @@ reid:                         # ResNet-IBN cross-camera re-identification (FR-RI
   overlap_merge: true
   overlap_merge_arrival_seconds: 6.0
   overlap_merge_min_seconds: 4.0
+  # Along the route, also AFTER ids were given: a moving vehicle that got a new id on the next
+  # route camera is merged into the id it had on the previous one when it came in within the drive
+  # time, the two together drive one way only (no back and forth), were never on two places at once,
+  # colour/type agree, their appearance is at least min_similarity alike and each is the other's
+  # best match by margin. Parked cars (background) are never merged this way (route_merge.py).
+  route_merge:
+    enabled: true
+    min_similarity: 0.50
+    margin: 0.05
+    tolerance_seconds: 3.0      # neighbouring views meet at the edges / clock skew
+    overlap_gap_seconds: 20.0   # overlapping cameras: the second id appeared at most this much later
+    lookback_seconds: 300       # ids seen in the last 5 min are compared
   # Driving route: vehicles enter at the gate and pass the cameras in this order. The front of a car
   # on one camera and its rear on the next can score only ~0.2 on appearance, so the route decides
   # when the features cannot: a new track gets the id of the vehicle that just left the PREVIOUS
@@ -366,6 +396,10 @@ reid:                         # ResNet-IBN cross-camera re-identification (FR-RI
       cast_samples: 200       # tint estimate = median of this many recent vehicles
 
 switching:                    # Camera scoring and switching (FR-CS-*)
+  # score of a camera for a vehicle: visibility (0..1 = size x whole in frame x not hidden behind
+  # another car x car-shaped x sharp, visibility.py) or area (box area / frame area, the old rule)
+  score: visibility
+  visibility_full_size: 0.25  # sqrt(box/frame area) at which a vehicle counts as fully big
   hysteresis: 0.15
   buffer_frames: 5
   fallback_frames: 3
@@ -429,7 +463,7 @@ email:                        # FR-ED-*  (credentials come from SMTP_USER / SMTP
   port: 587
   security: starttls          # starttls | ssl | none
   sender: ""                  # empty = SMTP_USER
-  subject: "MCVT journey video for vehicle {gid}"
+  subject: "MCVT journey video: {gid} ({route}, {duration})"   # also {cameras}, {vehicle}
   max_attachment_mb: 25
   timeout: 60
 

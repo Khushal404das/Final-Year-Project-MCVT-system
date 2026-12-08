@@ -30,7 +30,10 @@ class Database:
             self.conn.executescript(schema.read_text(encoding="utf-8"))
             # start_clock / end_clock: shared camera clock (seconds of the day, cameras.clock_start)
             self._add_missing_columns("sightings", {"media": "TEXT", "boxes": "TEXT",
-                                                    "start_clock": "REAL", "end_clock": "REAL"})
+                                                    "start_clock": "REAL", "end_clock": "REAL",
+                                                    "visibility": "REAL"})
+            # best_camera: the camera with the most visible view of the vehicle (visibility.py)
+            self._add_missing_columns("vehicles", {"best_camera": "TEXT"})
             self.conn.commit()
 
     def _add_missing_columns(self, table: str, columns: dict[str, str]) -> None:
@@ -138,7 +141,8 @@ class Database:
                    WHERE gid=?""",
                 (src, src, src, dst),
             )
-            c.execute("UPDATE vehicles SET merged_into=?, n_embeddings=0 WHERE gid=?", (dst, src))
+            # the merged id's photo file is removed by the pipeline (the kept id keeps the better photo)
+            c.execute("UPDATE vehicles SET merged_into=?, n_embeddings=0, thumb_path=NULL WHERE gid=?", (dst, src))
             c.commit()
 
     # ---------------------------------------------------------------- logging

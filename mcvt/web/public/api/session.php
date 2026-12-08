@@ -12,7 +12,7 @@ App::json([
     'csrf' => App::csrfToken(),
     'ws' => [
         'url' => $public,
-        'port' => (int) App::config('server.ws_port', 8090),
+        'port' => (int) (App::env('MCVT_WS_PORT') ?: App::config('server.ws_port', 8090)),
         'token' => App::issueWsToken((int) $user['id']),
     ],
     'settings' => [

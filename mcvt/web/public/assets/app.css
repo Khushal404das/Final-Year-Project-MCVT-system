@@ -159,6 +159,17 @@ label { display: grid; gap: 6px; color: var(--text-secondary); font-size: 13px; 
 .replay-step[disabled] { opacity: .4; cursor: default; }
 .replay-gap { color: var(--text-muted); font-size: 10px; }
 .replay-controls { display: flex; gap: 6px; }
+/* camera visibility in the target panel: how well each camera sees the vehicle */
+.cam-vis { margin-top: 12px; }
+.cam-vis-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 5px; }
+.cam-vis-list:empty::before { content: "No camera has scored this vehicle yet."; color: var(--text-muted); font-size: 12px; }
+.cam-vis-list li { display: grid; grid-template-columns: 38px 1fr 40px; gap: 8px; align-items: center; font-size: 11px; }
+.cam-vis-list .cam { font: 600 11px var(--font-mono); color: var(--text-secondary, var(--text-primary)); }
+.cam-vis-list .val { font: 600 11px var(--font-mono); text-align: right; }
+.cam-vis-list .feat-bar { margin-top: 0; }
+.cam-vis-list li.best .cam, .cam-vis-list li.best .val { color: var(--accent-success); }
+.cam-vis-list li.best .feat-bar > span { background: var(--accent-success); }
+.cam-vis-list li.now .cam::after { content: " ●"; color: var(--accent-primary); }
 /* journey list in the target panel */
 .journey { margin-top: 12px; }
 .journey-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }

@@ -1,0 +1,141 @@
+\chapter{Development Methodology\label{ch:method}}
+
+\section{Overview}
+
+At the start of the project we did not know which parts would be hard. We
+expected detection to be the difficult part and identity matching to be a matter
+of choosing a threshold. It turned out the other way round. Because of this we
+worked iteratively: every phase ended with something that ran end to end, even if
+it was crude, and the next phase was planned around whatever the running system
+showed to be weakest.
+
+The work followed the two FYP semesters. FYP-I (February to May 2026) was mostly
+requirements, design and the first pipeline. FYP-II (September to December 2026)
+was the switching agent, the dashboard, adapting the models to our cameras,
+testing and this report. Figure~\ref{fig:timeline} shows the plan as it actually
+happened.
+
+\begin{figure}[!htbp]
+	\centering
+	\includegraphics[width=\textwidth]{ThesisFigs/timeline}
+	\caption{Project timeline over FYP-I and FYP-II.}
+	\label{fig:timeline}
+\end{figure}
+
+\section{Development Iterations}
+
+\subsection{Iteration 1: Requirements and System Design}
+
+The first two months went into understanding the problem. We read the papers
+reviewed in Chapter~\ref{ch:lit-review}, wrote the SRS with its functional and
+non-functional requirements, and drew the use case, class, sequence, component,
+swimlane, activity and ER diagrams in draw.io. We also wrote the twenty test cases
+of Table~\ref{tab:testplan} before writing code, so that each module had a clear
+definition of ``done''. The mid-term presentation of FYP-I showed this design.
+
+\textit{Deliverables:} SRS document, design diagrams, test case document.
+
+\subsection{Iteration 2: Data Set and Core Pipeline}
+
+Next we collected the data set (recordings of six campus cameras) and built the
+first pipeline: YOLOv8 detection, one DeepSORT tracker per camera, and ResNet-IBN
+features with the VeRi-776 weights from FastReID. Vehicles got global IDs by the
+simple threshold rule from the SRS. A first version of the web dashboard showed the
+six cameras with boxes and IDs.
+
+This iteration taught us most of what the rest of the project is about. The
+pipeline ran, but on our laptop each camera was analysed only about once per
+second, cars that drove quickly through a view were often lost by the tracker, and
+the same car regularly got a new ID in every camera.
+
+\textit{Deliverables:} working detection and tracking on all six cameras, first
+dashboard, database schema.
+
+\subsection{Iteration 3: Switching, Stitching and the Dashboard}
+
+At the start of FYP-II we built the parts that make the project a vision mixer:
+the camera scoring and switching engine with its Dynamic Bayesian Network,
+hysteresis and frame buffer; the clip index and the FFmpeg stitcher; the email
+service; and the full dashboard with login, live view, vehicle gallery, journey
+list and video requests. The engine and the web application run as two separate
+processes connected by a WebSocket hub, so that heavy AI work can never freeze the
+interface.
+
+\textit{Deliverables:} camera switching, journey videos with email, complete
+dashboard.
+
+\subsection{Iteration 4: Adapting the Models and Cross-Camera Identity}
+
+With everything connected, the weak points were clearly the models and the
+identity decisions. In this iteration we:
+
+\begin{itemize}
+	\item fine-tuned the detector on our own cameras with a teacher--student scheme
+	(Chapter~\ref{ch:detection});
+	\item fine-tuned the ReID network on automatically mined tracklets of our
+	cameras, and then trained it together with a recurrent network
+	(Chapter~\ref{ch:tracking-reid});
+	\item added IoU re-linking and duplicate-track removal to the tracker;
+	\item added the overlap, route and shared-clock rules for cross-camera identity
+	(Chapter~\ref{ch:crosscam}).
+\end{itemize}
+
+Each change was measured on footage that the change had not been tuned on, and
+kept only if it improved the result. Several ideas were dropped this way, for
+example a camera-adapter layer that helped the gate cameras but hurt the car-park
+cameras, and using the GRU's own signature instead of averaging.
+
+\textit{Deliverables:} fine-tuned detector and ReID models, identity rules.
+
+\subsection{Iteration 5: Testing, Evaluation and Documentation}
+
+The last weeks went into turning the test plan into an automated pytest suite,
+measuring the models on held-out footage, fixing the problems the tests found,
+and writing the user manual and this report.
+
+\textit{Deliverables:} test suite, evaluation results, final report.
+
+\section{Technology Selection Rationale}
+
+Table~\ref{tab:tech-choice} gives the main technology choices and the reason for
+each one.
+
+{\small
+\begin{longtable}{|p{3.0cm}|p{3.4cm}|p{7.4cm}|}
+	\caption{Main technology choices.}\label{tab:tech-choice}\\
+	\hline
+	\textbf{Need} & \textbf{Choice} & \textbf{Why}\\ \hline
+	\endfirsthead
+	\hline
+	\textbf{Need} & \textbf{Choice} & \textbf{Why}\\ \hline
+	\endhead
+	\endfoot
+	AI language & Python 3.11, PyTorch \cite{paszke2019pytorch} & Required by the SRS; every model we needed is available for it.\\ \hline
+	Detection & YOLOv8n \cite{jocher2023yolov8} & The smallest YOLOv8 model is the only one fast enough on our CPU, and it already knows the four vehicle classes from COCO.\\ \hline
+	Tracking & DeepSORT \cite{wojke2017deepsort} & Required by the SRS; combines motion (Kalman filter) with appearance.\\ \hline
+	Re-identification & ResNet50-IBN, FastReID weights \cite{he2020fastreid} & IBN layers handle the colour and brightness differences between cameras, and pretrained VeRi-776 weights were available.\\ \hline
+	Image processing & OpenCV \cite{bradski2000opencv} & Video decoding, background subtraction, optical flow and drawing.\\ \hline
+	Video stitching & FFmpeg \cite{ffmpeg} & The standard tool for cutting and joining H.264 video; a copy is bundled with the \texttt{imageio-ffmpeg} package.\\ \hline
+	Database & SQLite & One file shared by the Python engine and the PHP application, with no database server to install.\\ \hline
+	Web application & PHP 8 (no framework) & Runs with a standard PHP install, needs no build step and stays separate from the AI process.\\ \hline
+	Live updates & WebSocket \cite{rfc6455} & The engine pushes video frames, boxes and events to every open browser.\\ \hline
+	Training hardware & Kaggle T4 GPU \cite{kaggle} & Free GPU time; our laptop has no GPU.\\ \hline
+	Testing & pytest & One test per planned test case, run with one command.\\ \hline
+	Diagrams & draw.io & Editable UML and ER diagrams.\\ \hline
+	Version control & Git, GitHub & Shared code between the two team members.\\ \hline
+\end{longtable}
+}
+
+\section{Working Practice}
+
+A few habits helped us more than we expected. Every threshold and setting lives in
+one file, \texttt{config.yaml}, together with a comment that records the
+measurement behind its value, so when a value changed we could always see why it
+had been chosen in the first place. Every training script saved its evaluation
+numbers next to the model, which is where the tables in
+Chapter~\ref{ch:testing} come from. And we ran the full system on the six
+recordings after every change of any size, because a change can look good on its
+own and still hurt the live system. One example: a lower similarity threshold for
+vehicles moving between cameras looked like an easy way to reduce duplicate IDs,
+but in the running system it caused wrong matches, so the same threshold is now
+used for every vehicle.

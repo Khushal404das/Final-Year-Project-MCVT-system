@@ -1,0 +1,127 @@
+\chapter{Project Vision\label{ch:vision}}
+
+\section{Problem Statement}
+
+A typical security office works like this. A wall of monitors,
+or one monitor split into a grid, shows every camera at once. A guard watches the
+grid. When something happens, he or she has to notice it, decide which feed to
+look at, and then keep up with the vehicle as it moves out of one view and into
+another. With six cameras this is already tiring. With thirty it is not realistic.
+
+The second problem appears later. When an incident is reported, for example a
+car that hit the barrier and drove into the campus, the administration usually
+wants to know where that car went and who was in it. Someone has to open each
+camera's recording, search for the car around the right time, write down when it
+appeared and disappeared, and cut the pieces together. The cameras captured
+everything that was needed. The difficulty is that nobody can get it back out
+quickly.
+
+The weaknesses of the current way of working can be summed up in a few points:
+
+\begin{itemize}
+	\item The cameras record but do not analyse anything; every step depends on a
+	person watching.
+	\item The cameras do not share information. Following a vehicle from one camera
+	to the next is done in the guard's head.
+	\item The same vehicle has no identity across cameras, so searching the
+	recordings means searching each camera separately.
+	\item Collecting the footage of one vehicle into one video is slow manual work,
+	so it is only done for serious incidents.
+\end{itemize}
+
+The vision mixer is meant to take this work off the operator: the system watches
+all cameras, knows which sightings belong to the same vehicle, follows the vehicle
+from camera to camera on its own, and puts its journey into one video on request.
+
+\section{Business Opportunity}
+
+The first users we had in mind are the security offices of places like our own
+campus: universities, hospitals, office parks, factories and housing societies.
+They already own cameras and a recording server, and they have a few staff in a
+control room. What they do not have is a way to get answers out of the footage
+without watching it.
+
+For such an office the system offers three concrete things. A guard can click a
+vehicle once and the screen follows it, instead of the guard hunting through the
+grid. The question ``where did this car go?'' is answered by the journey list and
+the replay, with times on the shared clock. And a video of the complete journey
+can be sent to the administration or to the police in a few clicks, instead of
+after an afternoon with a video editor.
+
+Because the system works on top of existing cameras and runs on an ordinary PC,
+the cost of trying it is low. The same pipeline can be pointed at RTSP streams of
+real cameras instead of recordings by changing the configuration file, and a GPU
+can be added later if more cameras or a higher frame rate are needed.
+
+\section{Stakeholder Analysis}
+
+\subsection{Primary Stakeholders}
+
+\textbf{Security operators} are the main users. They watch the live view, select a
+vehicle to follow, replay journeys and request videos. They are not programmers,
+so the interface has to explain itself: plain-English messages, clear vehicle
+IDs, and a video request that takes no more than three clicks.
+
+\textbf{Security supervisors and the administration} are the people who ask the
+questions after an incident. They mostly see the system through its output, the
+journey video and the list of camera visits with times, so that output has to be
+correct and easy to understand.
+
+\subsection{Secondary Stakeholders}
+
+\textbf{System administrators} install and configure the system. They add cameras,
+set the thresholds and enter the email account. For them it matters that every
+setting is in one configuration file and that secrets such as passwords are kept
+out of the code.
+
+\textbf{Video recipients} receive the journey video by email, for example a police
+officer or a manager. They never use the system directly.
+
+\textbf{People in the camera views} are also stakeholders, even though they never
+interact with the system. The system processes images of vehicles and, indirectly,
+of their drivers, so access has to be restricted to logged-in users and the
+footage should not leave the local network except through the email that an
+operator deliberately sends.
+
+\section{System Vision}
+
+The vision is a control room where the operator looks at results instead of raw
+footage. Every vehicle that moves on the campus has an ID the moment it appears.
+Clicking it locks the view onto that vehicle, and the system cuts to whichever
+camera sees it best, the way a vision mixer in a television studio cuts between
+cameras. When the vehicle leaves every camera, the system says which cameras it is
+expected to appear in next and waits for it. At any time the operator can ask for
+the complete journey, see it as a list of camera visits with times, replay it, or
+have it emailed as a single video.
+
+Everything else in this report (the choice of models, the identity rules, the
+switching agent and the dashboard) exists to make that workflow reliable enough
+that an operator would actually trust it.
+
+\section{Constraints}
+
+A few constraints shaped the project from the beginning, and it is better to state
+them openly.
+
+\textbf{Hardware.} Development and the final demonstration run on one laptop
+(HP EliteBook 840 G5, Intel Core i7-8650U, 8 GB RAM, no GPU). This ruled out large
+models at run time and forced us to analyse each camera only about once per second.
+We used free Kaggle notebooks with an NVIDIA Tesla T4 GPU for all training.
+
+\textbf{Data.} Our data set is one morning of recordings from six campus cameras.
+There were no labels of any kind: no boxes, no vehicle identities and no
+camera-to-camera matches. Everything the models learned about these cameras had to
+be produced automatically.
+
+\textbf{Time.} The project had two academic semesters. Large-scale testing on live
+RTSP cameras over weeks was not possible in that time, so the system was evaluated
+on the recordings played back in real time as if they were live.
+
+\textbf{Privacy.} The recordings show real people and vehicles on our campus. We
+kept all processing on the local machine, protected the dashboard and the videos
+with a login, and used the footage only for this project.
+
+These limits are real, but none of them changes the main result. The system works
+end to end on the footage it was built for, and each constraint above has a clear
+way out (more GPU time, more data or real cameras) that does not require
+redesigning it.

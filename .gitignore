@@ -38,3 +38,38 @@ Thumbs.db
 
 # AI assistant scratch
 .gemini/
+
+# ---- Agent-Vision-Mixer repository: keep out secrets, data and old copies ----
+# secrets (SMTP password, engine token)
+.env
+# runtime data: database, analysis streams, thumbnails, journey videos, training data
+mcvt/storage/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+# older copies and drafts of the project / report
+_github_push/
+update_reprt/
+report/
+MCVT_FYP_Report.pdf
+update_report/_original_template/
+update_report/build.log
+# third-party research papers (copyrighted)
+research paper/
+# LaTeX build files (the finished thesis.pdf is kept)
+*.aux
+*.toc
+*.lof
+*.lot
+*.out
+*.bbl
+*.blg
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+# Windows
+desktop.ini
+# third-party video player bundled with the recordings
+dataset/
+# draw.io backup files
+*.bkp

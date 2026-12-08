@@ -1,0 +1,263 @@
+\chapter{Software Requirements Specification\label{ch:srs}}
+
+This chapter summarises the Software Requirements Specification (SRS) we wrote in
+FYP-I and the design diagrams that came out of it. The full SRS is a separate
+document; here we keep the requirements in short tables and point out the places
+where the final system differs from what we first wrote, with the reason for each
+difference.
+
+\section{System Overview}
+
+The system sits on top of an existing camera network and is made of four layers,
+as planned in the SRS:
+
+\begin{enumerate}
+	\item \textbf{Detection layer}: reads frames from every camera and finds the
+	vehicles with YOLOv8.
+	\item \textbf{Tracking layer}: keeps a local track ID for each vehicle inside each
+	camera with DeepSORT.
+	\item \textbf{Re-identification and switching layer}: gives each vehicle one
+	global ID across cameras with ResNet-IBN embeddings and cosine similarity, and
+	chooses the best camera for a followed vehicle.
+	\item \textbf{Output layer}: stitches a vehicle's clips into one video with FFmpeg
+	and sends it by email.
+\end{enumerate}
+
+Three classes of users interact with it: the \emph{security operator}, who uses
+the dashboard; the \emph{system administrator}, who configures it; and the
+\emph{video recipient}, who receives journey videos by email.
+
+\section{Functional Requirements}
+
+Table~\ref{tab:fr} lists the functional requirements grouped by module. The
+identifiers are the ones used in the SRS and in our test cases.
+
+{\small
+\begin{longtable}{|p{2.2cm}|p{8.0cm}|p{3.6cm}|}
+	\caption{Functional requirements.}\label{tab:fr}\\
+	\hline
+	\textbf{ID} & \textbf{Requirement} & \textbf{Note on the final system}\\ \hline
+	\endfirsthead
+	\hline
+	\textbf{ID} & \textbf{Requirement} & \textbf{Note on the final system}\\ \hline
+	\endhead
+	\endfoot
+	\multicolumn{3}{|l|}{\textit{Vehicle detection}}\\ \hline
+	FR-VD-01 & Run every analysed frame through YOLOv8 and return boxes, class labels and confidence scores. & Fine-tuned YOLOv8n.\\ \hline
+	FR-VD-02 & Keep only car, bus, truck and motorcycle (COCO classes 2, 3, 5, 7). & As specified.\\ \hline
+	FR-VD-03 & Accept detections at or above a configurable confidence threshold (default 0.60). & Set to 0.50; distant cars on 1440p cameras scored below 0.60.\\ \hline
+	FR-VD-04 & Output $(x_1, y_1, x_2, y_2)$, class label and confidence for each vehicle. & As specified.\\ \hline
+	FR-VD-05 & Detect vehicles on all active cameras in parallel. & Frames of several cameras are batched.\\ \hline
+	\multicolumn{3}{|l|}{\textit{Single-camera tracking}}\\ \hline
+	FR-TR-01 & Give each vehicle a unique local track ID inside a camera using DeepSORT. & As specified.\\ \hline
+	FR-TR-02 & Keep the track ID through short occlusions, up to a maximum age (default 30 frames). & 8 \emph{analysed} frames, about 3 to 6~s on the CPU.\\ \hline
+	FR-TR-03 & Predict a track's position with a Kalman filter when it is not detected. & As specified.\\ \hline
+	FR-TR-04 & Remove a track that is not matched for more than the maximum age. & As specified.\\ \hline
+	\multicolumn{3}{|l|}{\textit{Cross-camera re-identification}}\\ \hline
+	FR-RI-01 & Extract a fixed-length appearance embedding from each vehicle crop with ResNet-IBN. & 2048 values per crop.\\ \hline
+	FR-RI-02 & Compare a new embedding with the stored ones using cosine similarity. & As specified.\\ \hline
+	FR-RI-03 & Give the matching global ID if the similarity exceeds a threshold (default 0.75), otherwise a new ID. & Threshold 0.64, measured on our cameras; plus route and overlap rules.\\ \hline
+	FR-RI-04 & Store all embeddings with their global IDs in a persistent database. & SQLite \texttt{embeddings} table.\\ \hline
+	FR-RI-05 & Use IBN layers so that embeddings are robust to camera colour and brightness. & ResNet50-IBN.\\ \hline
+	\multicolumn{3}{|l|}{\textit{Camera scoring and switching}}\\ \hline
+	FR-CS-01 & Score each camera that sees the vehicle: $\frac{\text{bbox area}}{\text{frame area}} \times w_r$. & Extended to a visibility score (Section~\ref{sec:switching}).\\ \hline
+	FR-CS-02 & Select the best camera with a Dynamic Bayesian Network using the score history. & As specified.\\ \hline
+	FR-CS-03 & Switch only if the candidate beats the active camera by a hysteresis margin (default 0.15). & As specified.\\ \hline
+	FR-CS-04 & Require the candidate to stay better for a number of consecutive frames (default 5). & As specified.\\ \hline
+	FR-CS-05 & In an overlap zone, show only the higher-scoring camera. & As specified.\\ \hline
+	FR-CS-06 & If the active camera loses the vehicle for more than 3 frames, switch to the next best camera. & As specified.\\ \hline
+	\multicolumn{3}{|l|}{\textit{Live view user interface}}\\ \hline
+	FR-UI-01 & Show the live feed of the active camera. & Web dashboard.\\ \hline
+	FR-UI-02 & Draw boxes and global IDs over the live feed. & As specified.\\ \hline
+	FR-UI-03 & Show a notification when the camera switches. & ``Now showing'' banner.\\ \hline
+	FR-UI-04 & Provide a control to request the full journey video of a vehicle. & As specified.\\ \hline
+	\multicolumn{3}{|l|}{\textit{Video stitching}}\\ \hline
+	FR-VS-01 & Collect all clips of a global vehicle ID. & From the \texttt{sightings} table.\\ \hline
+	FR-VS-02 & Sort the clips by start time. & As specified.\\ \hline
+	FR-VS-03 & Remove duplicate time segments from overlapping cameras, keeping the better clip. & As specified.\\ \hline
+	FR-VS-04 & Join the clips into one MP4 (H.264) with FFmpeg. & As specified.\\ \hline
+	FR-VS-05 & Log and skip a missing or corrupted clip and continue. & As specified.\\ \hline
+	\multicolumn{3}{|l|}{\textit{Email delivery}}\\ \hline
+	FR-ED-01 & Attach the stitched video to an email. & Up to 25~MB; larger videos are linked.\\ \hline
+	FR-ED-02 & Send the email to the given address over SMTP. & STARTTLS on port 587.\\ \hline
+	FR-ED-03 & Report success or failure and log it. & Shown on the request.\\ \hline
+	FR-ED-04 & Catch SMTP authentication errors without crashing. & As specified.\\ \hline
+\end{longtable}
+}
+
+\section{Non-Functional Requirements}
+
+Table~\ref{tab:nfr} summarises the non-functional requirements. The performance
+targets were written for a GPU machine; how close the CPU-only system comes to them
+is reported in Section~\ref{sec:benchmark}.
+
+{\small
+\begin{longtable}{|p{2.6cm}|p{11.2cm}|}
+	\caption{Non-functional requirements.}\label{tab:nfr}\\
+	\hline
+	\textbf{ID} & \textbf{Requirement}\\ \hline
+	\endfirsthead
+	\hline
+	\textbf{ID} & \textbf{Requirement}\\ \hline
+	\endhead
+	\endfoot
+	NFR-P-01 & Process each camera stream at 15~FPS or more in normal operation.\\ \hline
+	NFR-P-02 & Finish YOLOv8 detection within 50~ms per frame on a GPU machine.\\ \hline
+	NFR-P-03 & Make the camera switching decision within one frame cycle (66~ms at 15~FPS).\\ \hline
+	NFR-P-04 & Extract features and match them within 30~ms per vehicle crop.\\ \hline
+	NFR-P-05 & Stitch the video of a 10-minute journey within 60~seconds.\\ \hline
+	NFR-P-06 & Support at least 3 and up to 10 simultaneous camera streams.\\ \hline
+	NFR-R-01 & Keep the global ID for at least 95\% of vehicle journeys.\\ \hline
+	NFR-R-02 & Survive the failure of one camera without crashing.\\ \hline
+	NFR-R-03 & Never give two global IDs to the same physical vehicle.\\ \hline
+	NFR-R-04 & Never put duplicate time segments from overlapping cameras in a stitched video.\\ \hline
+	NFR-U-01 & Be usable by an operator with no programming knowledge.\\ \hline
+	NFR-U-02 & Make camera switches visually smooth.\\ \hline
+	NFR-U-03 & Show all status messages and errors in plain English in the log panel.\\ \hline
+	NFR-U-04 & Allow a journey video to be requested within 3 clicks from the live view.\\ \hline
+	NFR-S-01 & Keep SMTP credentials in environment variables or an encrypted file, never in the code.\\ \hline
+	NFR-S-02 & Allow only authenticated users to use the live view and request videos.\\ \hline
+	NFR-S-03 & Make stored clips and journey videos accessible only to authorised users.\\ \hline
+	NFR-S-04 & Send no tracking data outside the local network except the authorised email.\\ \hline
+	NFR-M-01 & Keep the detector, tracker, ReID, switching, stitching and email modules replaceable on their own.\\ \hline
+	NFR-M-02 & Keep every configurable parameter in one external file (\texttt{config.yaml}).\\ \hline
+	NFR-M-03 & Follow PEP~8 and document all public functions.\\ \hline
+	NFR-PO-01 & Run on Ubuntu 20.04 and Windows 10/11 without code changes.\\ \hline
+	NFR-PO-02 & List all Python dependencies in \texttt{requirements.txt}.\\ \hline
+	NFR-PO-03 & Support CPU-only and GPU execution.\\ \hline
+\end{longtable}
+}
+
+Two of these requirements turned out to be stricter than the problem allows.
+NFR-R-03 (never two IDs for one vehicle) cannot be guaranteed when the front of a
+car in one camera and its back in the next look less alike than two different
+cars; Chapter~\ref{ch:crosscam} describes how far timing rules close this gap.
+NFR-R-01 (95\% of journeys) would need a labelled set of complete journeys to
+measure, which we did not have; we report what we could measure instead.
+
+\section{Design Diagrams}
+
+\subsection{Use Case Diagram}
+
+Figure~\ref{fig:usecase} shows the final use cases. The security operator logs in,
+monitors live tracking, selects a vehicle to follow, can choose a camera by hand
+when automatic switching is turned off, replays a vehicle's journey and requests
+its full video. Tracking and re-identification, automatic camera switching and
+saving the captured feeds are part of monitoring. Generating the journey video is
+part of a request, and emailing it extends the request when an address is given.
+
+\begin{figure}[!htbp]
+	\centering
+	\includegraphics[width=\textwidth]{ThesisFigs/usecase}
+	\caption{Use case diagram of the vision mixer.}
+	\label{fig:usecase}
+\end{figure}
+
+Table~\ref{tab:usecases} lists the use cases with their actors.
+
+\begin{table}[!htbp]
+	\centering
+	\small
+	\caption{Use case summary.}
+	\label{tab:usecases}
+	\begin{tabular}{|l|l|l|}
+		\hline
+		\textbf{ID} & \textbf{Use case} & \textbf{Actor}\\ \hline
+		UC-01 & Log in to dashboard & Security operator\\ \hline
+		UC-02 & Monitor live vehicle tracking & Security operator\\ \hline
+		UC-03 & Select vehicle to track & Security operator\\ \hline
+		UC-04 & Track and re-identify vehicle across cameras & System\\ \hline
+		UC-05 & Switch camera feed automatically & System\\ \hline
+		UC-06 & Select camera manually (auto-switch off) & Security operator\\ \hline
+		UC-07 & Update live view & System\\ \hline
+		UC-08 & Save captured feeds & System, database\\ \hline
+		UC-09 & Replay vehicle journey & Security operator\\ \hline
+		UC-10 & Request full journey video & Security operator\\ \hline
+		UC-11 & Generate and stitch journey video & System\\ \hline
+		UC-12 & Send compiled video by email & System, video recipient\\ \hline
+	\end{tabular}
+\end{table}
+
+\subsection{System Context Diagram}
+
+Figure~\ref{fig:context} places the system among the things it talks to: the
+cameras (recorded files or RTSP streams), the operator's browser, the SMTP mail
+server and the person who receives the video.
+
+\begin{figure}[!htbp]
+	\centering
+	\includegraphics[width=0.85\textwidth]{ThesisFigs/context}
+	\caption{System context diagram.}
+	\label{fig:context}
+\end{figure}
+
+\subsection{Sequence Diagram}
+
+The sequence diagram in Figure~\ref{fig:sequence} follows one complete interaction.
+The operator selects a vehicle in the live view, which tells the switching engine
+to follow it. For every frame from the camera network the detection module finds
+and tracks the vehicles, the ReID module extracts features, matches them, checks
+the route and assigns the global ID, stores the embedding and the sighting, and
+sends the camera scores to the switching engine, which picks the best camera and
+updates the live view. When the operator asks for the full video, the output module
+collects the clips from the database, stitches them, emails the video if an
+address was given, and returns a link.
+
+\begin{figure}[!htbp]
+	\centering
+	\includegraphics[width=\textwidth]{ThesisFigs/sequence}
+	\caption{Sequence diagram for following a vehicle and requesting its journey video.}
+	\label{fig:sequence}
+\end{figure}
+
+\subsection{Swimlane Diagram}
+
+Figure~\ref{fig:swimlane} divides the same work into lanes, one for each part of
+the system that is responsible for it.
+
+\begin{figure}[!htbp]
+	\centering
+	\includegraphics[height=0.75\textheight]{ThesisFigs/swimlane}
+	\caption{Swimlane diagram of the processing responsibilities.}
+	\label{fig:swimlane}
+\end{figure}
+
+\section{Test Plan}
+
+In FYP-I we wrote twenty test cases, five for each of the four main modules
+(Table~\ref{tab:testplan}). In FYP-II each of them became one or more automated
+tests, and we added further tests for parts that did not exist when the plan was
+written. The results are in Chapter~\ref{ch:testing}.
+
+{\small
+\begin{longtable}{|p{2.2cm}|p{11.6cm}|}
+	\caption{Test plan from FYP-I.}\label{tab:testplan}\\
+	\hline
+	\textbf{Test case} & \textbf{Objective}\\ \hline
+	\endfirsthead
+	\hline
+	\textbf{Test case} & \textbf{Objective}\\ \hline
+	\endhead
+	\endfoot
+	TC-VD-01 & A vehicle in a clear daylight frame is detected as a car with high confidence.\\ \hline
+	TC-VD-02 & An empty road frame gives no detections.\\ \hline
+	TC-VD-03 & Several vehicles in one frame are all detected with separate boxes.\\ \hline
+	TC-VD-04 & A vehicle is still detected in a low-light frame.\\ \hline
+	TC-VD-05 & Pedestrians and bicycles are ignored; only the car is returned.\\ \hline
+	TC-CS-01 & With two cameras on one vehicle, the higher-scoring camera is selected.\\ \hline
+	TC-CS-02 & A score difference below the hysteresis margin causes no switch.\\ \hline
+	TC-CS-03 & A switch happens only after the candidate leads for 5 consecutive frames.\\ \hline
+	TC-CS-04 & In an overlap zone the camera with the larger box is shown and the duplicate suppressed.\\ \hline
+	TC-CS-05 & When the active camera loses the vehicle, the next best camera takes over.\\ \hline
+	TC-RI-01 & A vehicle seen for the first time gets a new global ID.\\ \hline
+	TC-RI-02 & The same vehicle seen by a second camera gets the same global ID.\\ \hline
+	TC-RI-03 & A different vehicle is not given an existing ID.\\ \hline
+	TC-RI-04 & A vehicle is re-identified after an occlusion.\\ \hline
+	TC-RI-05 & Feature extraction takes no more than 30~ms per crop.\\ \hline
+	TC-VE-01 & Clips are stitched in chronological order.\\ \hline
+	TC-VE-02 & Overlapping clip segments are removed, keeping the higher-resolution one.\\ \hline
+	TC-VE-03 & The journey video is emailed with the attachment.\\ \hline
+	TC-VE-04 & A missing clip is skipped and stitching continues.\\ \hline
+	TC-VE-05 & Invalid email credentials are reported without crashing.\\ \hline
+\end{longtable}
+}

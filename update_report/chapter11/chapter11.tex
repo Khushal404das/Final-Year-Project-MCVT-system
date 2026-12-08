@@ -1,0 +1,254 @@
+\chapter{Testing and Evaluation\label{ch:testing}}
+
+\section{Testing Strategy}
+
+We tested the system at three levels.
+
+\begin{enumerate}
+	\item \textbf{Automated tests.} Every one of the twenty test cases planned in FYP-I
+	(Table~\ref{tab:testplan}) became one or more pytest tests, and we added tests for
+	the parts that did not exist when the plan was written: configuration, tracking,
+	the database, the identity rules, route merging, visibility, scene-aware NMS and
+	the email setup. Detection and ReID tests run the real models on real frames of
+	our cameras. Email tests run against a small fake SMTP server started by the test
+	itself, so no real email is sent.
+	\item \textbf{Model evaluation.} The detector and the ReID network were measured
+	on held-out footage, the later part of each recording, which was never used for
+	training (Chapters~\ref{ch:detection} and \ref{ch:tracking-reid}).
+	\item \textbf{System observation.} The complete system was run on the six
+	recordings, played back in real time, while we watched the dashboard and read the
+	engine log, which records every identity decision and its reason.
+\end{enumerate}
+
+\subsection{Test Environment}
+
+\begin{table}[!htbp]
+	\centering
+	\small
+	\caption{Test environment.}
+	\label{tab:test-env}
+	\begin{tabular}{|l|l|}
+		\hline
+		\textbf{Item} & \textbf{Configuration}\\ \hline
+		Machine & HP EliteBook 840 G5 laptop\\ \hline
+		Processor & Intel Core i7-8650U, 4 cores, 1.9~GHz, no GPU\\ \hline
+		Memory & 8~GB\\ \hline
+		Operating system & Windows 11 Pro\\ \hline
+		Software & Python 3.11.9, PyTorch 2.15 (CPU), pytest 9.2, PHP 8.2\\ \hline
+		Test data & Frames and crops from the six campus recordings, synthetic test videos\\ \hline
+		Training and model evaluation & Kaggle notebook, NVIDIA Tesla T4\\ \hline
+	\end{tabular}
+\end{table}
+
+\subsection{Test Execution Summary}
+
+The final run of the suite contained 87 tests and took 78 seconds. Of these, 86 passed
+and one was an \emph{expected failure}, a test that is known to fail on this hardware
+and is marked as such; none failed. Table~\ref{tab:test-summary} breaks the run down
+by test module.
+
+\begin{table}[!htbp]
+	\centering
+	\small
+	\caption{Results of the automated test suite by module.}
+	\label{tab:test-summary}
+	\begin{tabular}{|l|c|c|c|c|}
+		\hline
+		\textbf{Test module} & \textbf{Tests} & \textbf{Passed} & \textbf{Expected failure} & \textbf{Failed}\\ \hline
+		Vehicle detection (TC-VD)             & 5  & 5  & 0 & 0\\ \hline
+		Camera switching (TC-CS)              & 7  & 7  & 0 & 0\\ \hline
+		Re-identification (TC-RI)             & 6  & 5  & 1 & 0\\ \hline
+		Stitching and email (TC-VE)           & 11 & 11 & 0 & 0\\ \hline
+		Configuration and tracking (TC-CF, TC-TR) & 8 & 8 & 0 & 0\\ \hline
+		Database and job queue (TC-DB)        & 7  & 7  & 0 & 0\\ \hline
+		Global ID rule                        & 8  & 8  & 0 & 0\\ \hline
+		Hand-off between cameras              & 4  & 4  & 0 & 0\\ \hline
+		Colour and type attributes            & 9  & 9  & 0 & 0\\ \hline
+		Route merge and visibility            & 10 & 10 & 0 & 0\\ \hline
+		Full path and vehicle photos          & 5  & 5  & 0 & 0\\ \hline
+		Scene-aware NMS                       & 5  & 5  & 0 & 0\\ \hline
+		Optical-flow boxes                    & 2  & 2  & 0 & 0\\ \hline
+		\textbf{Total}                        & \textbf{87} & \textbf{86} & \textbf{1} & \textbf{0}\\ \hline
+	\end{tabular}
+\end{table}
+
+\section{Results of the Planned Test Cases}
+
+Table~\ref{tab:tc-results} gives the result of each of the twenty planned test cases,
+with what the automated test actually checks.
+
+{\small
+\begin{longtable}{|p{1.9cm}|p{9.2cm}|p{2.4cm}|}
+	\caption{Results of the planned test cases.}\label{tab:tc-results}\\
+	\hline
+	\textbf{Test case} & \textbf{What was checked} & \textbf{Result}\\ \hline
+	\endfirsthead
+	\hline
+	\textbf{Test case} & \textbf{What was checked} & \textbf{Result}\\ \hline
+	\endhead
+	\endfoot
+	TC-VD-01 & A clear daylight frame of the gate camera: a car is found with confidence of at least 0.80 and a valid box. & Pass\\ \hline
+	TC-VD-02 & A frame of the empty scene returns no detections. & Pass\\ \hline
+	TC-VD-03 & A 2$\times$2 mosaic of the gate scene: at least four vehicles with confidence of at least 0.75, and no two boxes overlap by 30\% IoU or more. & Pass\\ \hline
+	TC-VD-04 & Our recordings have no night footage, so a frame was darkened and given sensor noise to simulate night; a vehicle is still found with confidence of at least 0.60. & Pass\\ \hline
+	TC-VD-05 & A standard test image with four pedestrians and a bus: only the bus is returned. & Pass\\ \hline
+	TC-CS-01 & Scores 0.55 (C1) and 0.82 (C2): C2 is selected. & Pass\\ \hline
+	TC-CS-02 & Scores 0.71 and 0.78 with C1 active: the difference is below the 0.15 margin and no switch happens. & Pass\\ \hline
+	TC-CS-03 & C2 leads for 1, 3 and 5 frames: the switch happens only after the fifth; a frame in which C2 falls behind resets the count. & Pass\\ \hline
+	TC-CS-04 & One vehicle with boxes of 2,400 and 5,100 px$^2$ on two cameras: the larger view is chosen and the other suppressed. & Pass\\ \hline
+	TC-CS-05 & The active camera loses the vehicle for 3 frames: the next best camera (score 0.74) takes over. & Pass\\ \hline
+	TC-RI-01 & A vehicle seen for the first time gets the new ID VH-001, and its embedding is stored. & Pass\\ \hline
+	TC-RI-02 & Two crops of the same car, presented as coming from two cameras: similarity of at least 0.75 and the same ID. & Pass\\ \hline
+	TC-RI-03 & A different vehicle: similarity below 0.75 and a new ID, VH-002. & Pass\\ \hline
+	TC-RI-04 & The same car as a new track after an occlusion gets its old ID back. & Pass\\ \hline
+	TC-RI-05 & Feature vectors are 2048 finite values; the time per crop must be 30~ms or less. Measured: 463~ms per crop on the CPU. & Expected failure (needs a GPU)\\ \hline
+	TC-VE-01 & Three clips added in random order (0--15~s, 14--28~s, 27--40~s) are stitched in time order. & Pass\\ \hline
+	TC-VE-02 & A 720p and a 1080p clip of the same 8 seconds: only the 1080p clip is kept. & Pass\\ \hline
+	TC-VE-03 & The journey video is emailed with its attachment to the local test server. & Pass\\ \hline
+	TC-VE-04 & A deleted clip between two good ones is logged and skipped, and the video is still made. & Pass\\ \hline
+	TC-VE-05 & A wrong SMTP password: sending returns a failure with a clear message, no exception escapes and no email is sent. & Pass\\ \hline
+\end{longtable}
+}
+
+\section{Additional Tests}
+
+The other 63 tests cover parts of the design that were added or changed in FYP-II.
+The most important ones check that:
+
+\begin{itemize}
+	\item every threshold used by the code is read from \texttt{config.yaml} and the six
+	cameras are found with their videos (TC-CF-01, TC-CF-02), and that times convert
+	correctly to and from the shared clock (TC-CF-03);
+	\item a moving car keeps one track ID, two cars get two IDs, a car hidden for two
+	frames is predicted by the Kalman filter and a car missing for longer than the
+	maximum age is removed (TC-TR-01 to TC-TR-04);
+	\item global IDs are unique, feature vectors are stored and read back unchanged,
+	merging moves all of a vehicle's data and a chain of merges resolves to the final
+	ID, and a video request is picked up by exactly one worker (TC-DB-01 to TC-DB-07);
+	\item the highest similarity above the threshold wins, an ID that is visible on
+	another camera is not given out again, and the overlap rule links only when there
+	is exactly one candidate;
+	\item colour is named only after the camera's tint is known, and a car with the
+	same features but a clearly different colour gets a new ID;
+	\item route merging joins the IDs of a car that moves on to the next route camera,
+	including cars driving out, but not a car that goes back and forth, two cars that
+	were in two places at once, parked cars, or two look-alikes with no clear winner;
+	\item a whole vehicle scores higher than a bigger but cut-off view, and a car behind
+	another does not hide the one in front of it;
+	\item a box around two parked cars is removed, and a car driving past a parked car
+	stays two vehicles.
+\end{itemize}
+
+\section{Failure Analysis}
+
+\subsection{TC-RI-05: Feature Extraction Speed}
+
+This is the only test that does not pass. The SRS asks for feature extraction within
+30~ms per crop and, in Section~2.6, ties that figure to a GPU. On our laptop's CPU one
+crop took 463~ms in the final test run, fifteen times the target. The test is kept in
+the suite and marked as an expected failure, so it reports the measured time on every
+run and would start passing on a machine with a GPU. In the running system we deal
+with the slow ReID through the prioritised sampling described in
+Section~\ref{sec:sampling}.
+
+\subsection{A Problem Found by the Tests}
+
+One test exists because of a real bug. With FFmpeg~9, a clip cut from the middle of a
+long recording, far from the nearest keyframe, came out only a fraction of a second
+long instead of its full length, so parts of a vehicle's journey silently disappeared
+from the video. The cause was that the start position was given to FFmpeg as an
+input-side seek. After the fix, a test builds a 30-second video with a single
+keyframe, cuts four seconds from its middle with the camera label switched on, and
+checks that the result has its full length.
+
+\section{End-to-End Evaluation}
+
+\subsection{Model Results}
+
+Both models were evaluated on footage they had not been trained on. The detector's
+recall rose from 69\% to 87\% overall and from 60\% to 82\% for small vehicles
+(Table~\ref{tab:det-results}). The ReID network's cross-camera rank-1 rose from 0.77
+to 0.91 with fine-tuning (Table~\ref{tab:reid-ft}), and training it with the GRU raised
+the single far-away crop from 0.43 to 0.64 (Table~\ref{tab:rnn}).
+
+\subsection{Identity Across Cameras}
+
+We do not have ground truth for complete journeys, so we cannot report a standard
+multi-camera score such as IDF1 \cite{ristani2016mtmc}. What we can report comes from
+the engine log and from controlled tests of the identity rules:
+
+\begin{itemize}
+	\item In offline tests that use similarity values like the ones we measured on our
+	cameras, the front and the rear of one car (similarity 0.26) are linked by the route; a car seen first on the next
+	camera, a slow car that takes 150~seconds between two cameras, and a full trip from
+	C11 to C61 all keep one ID; a car parked on the way does not take the ID of the next
+	car; and a car still standing at the gate cannot be linked further down the route.
+	\item In the running system, in the first four minutes after the route rule was
+	enabled, the engine made 22 links by route, and the number of new IDs fell from
+	about ten to about six per minute.
+	\item Individual vehicles can be followed in the log across the whole campus; for
+	example, one vehicle kept one ID from C11 through C31 and C41 to C61.
+\end{itemize}
+
+These numbers show that the rules work as intended. They do not prove a journey-level
+accuracy, which is why NFR-R-01 is reported as not measured in
+Chapter~\ref{ch:conclusions}.
+
+\section{Performance Benchmarking}\label{sec:benchmark}
+
+Table~\ref{tab:bench} compares the measured performance with the SRS targets, which
+were written for a machine with a GPU.
+
+\begin{table}[!htbp]
+	\centering
+	\small
+	\caption{Performance against the SRS targets.}
+	\label{tab:bench}
+	\begin{tabular}{|p{3.6cm}|p{3.0cm}|p{6.6cm}|}
+		\hline
+		\textbf{Measure} & \textbf{SRS target (GPU)} & \textbf{Measured on the CPU-only laptop}\\ \hline
+		Detection & $\leq$ 50~ms/frame & About 180~ms per frame (fine-tuned YOLOv8n, 640 px)\\ \hline
+		Feature extraction & $\leq$ 30~ms/crop & 463~ms per crop idle; 1--3~s while all cameras run\\ \hline
+		Analysis rate & 15 FPS/camera & About 0.5--1 analysed frames per second per camera; video shown at full rate\\ \hline
+		Cameras & 3 to 10 & 6 at the same time\\ \hline
+		Switching decision & One frame cycle & Within the analysis cycle; the DBN update itself is negligible\\ \hline
+	\end{tabular}
+\end{table}
+
+The functional requirements are met on the CPU; the speed targets are not, as the SRS
+expected for CPU-only hardware (NFR-PO-03). The design choices of
+Chapter~\ref{ch:implementation} (analysis streams, motion-gated scheduling, separate
+thread budgets, prioritised ReID and the delayed display) are what keep the system
+usable without a GPU.
+
+\section{Comparative Analysis}
+
+Table~\ref{tab:compare} places our system next to the reviewed works. Accuracy numbers
+are left out on purpose: the published results come from different benchmarks, and we
+did not evaluate on any of them.
+
+\begin{table}[!htbp]
+	\centering
+	\small
+	\caption{Comparison with related systems.}
+	\label{tab:compare}
+	\begin{tabular}{|p{3.2cm}|p{3.3cm}|p{2.7cm}|p{3.8cm}|}
+		\hline
+		\textbf{System} & \textbf{Models} & \textbf{Hardware} & \textbf{Output for a user}\\ \hline
+		Zaman et al. \cite{zaman2024robust} & Mask R-CNN, ResNet-152, Deep SORT & GPU & Trajectories\\ \hline
+		Li et al. \cite{li2022aic} & Detection and ReID models, multi-level association & GPU & Trajectories\\ \hline
+		Chen et al. \cite{chen2026dgt} & Enhanced YOLOv5, ResNet-101 ensemble & GPU, 90 FPS & Online trajectories\\ \hline
+		Lin et al. \cite{lin2025saemcvt} & YOLO, tracker, ResNet features & Edge devices + server & Real-time trajectories\\ \hline
+		\textbf{This project} & YOLOv8n, DeepSORT, ResNet50-IBN (RNN-trained) & One CPU-only laptop & Live camera switching, journey replay, emailed video\\ \hline
+	\end{tabular}
+\end{table}
+
+\section{Summary}
+
+All twenty planned test cases were automated. Nineteen pass, and the remaining one,
+the 30~ms ReID target, fails only because the laptop has no GPU, as the SRS
+anticipated. The full suite of 87 tests passes apart from that one. On held-out
+footage both fine-tuned models clearly beat their starting points, and the identity
+rules behave as designed in both controlled tests and the running system. What we
+could not do was measure journey-level identity accuracy, because that needs labelled
+journeys that we did not have.
