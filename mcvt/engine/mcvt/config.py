@@ -101,6 +101,15 @@ class Config:
                 specs[cam_id] = CameraSpec(id=cam_id, source=f, name=cam_id, is_file=True)
         for item in self.get("cameras.sources") or []:
             cam_id = str(item["id"])
+            if item.get("gateway_path"):
+                # University CCTV gateway (MediaMTX HLS + NUtomate token, see gateway.py): the
+                # signed stream address is built each time the camera is opened.
+                spec = CameraSpec(id=cam_id, source="gateway:" + str(item["gateway_path"]).strip("/"),
+                                  name=str(item.get("name", cam_id)),
+                                  resolution_weight=item.get("resolution_weight"), is_file=False)
+                spec.extra["gateway"] = dict(self.get("cameras.gateway") or {})
+                specs[cam_id] = spec
+                continue
             src = str(item["source"])
             is_file = not re.match(r"^[a-z]+://", src, re.IGNORECASE)
             if is_file and not Path(src).is_absolute():

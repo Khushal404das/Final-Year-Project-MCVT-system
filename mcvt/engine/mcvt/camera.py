@@ -16,7 +16,7 @@ from dataclasses import dataclass
 import cv2
 import numpy as np
 
-from . import logbus
+from . import gateway, logbus
 from .config import CameraSpec
 
 
@@ -132,6 +132,13 @@ class CameraStream:
         """Stream actually decoded: the analysis sub-stream if configured, else the main one."""
         return self.spec.analysis_source or self.spec.source
 
+    def _resolve(self, source: str) -> str:
+        """The address to open: a university-gateway camera gets a freshly signed HLS URL."""
+        if not gateway.is_gateway(source):
+            return source
+        g = self.spec.extra.get("gateway") or {}
+        return gateway.signed_url(source, str(g.get("hls_base", "")), int(g.get("token_ttl_seconds", 900)))
+
     @staticmethod
     def _props(source: str) -> tuple[bool, int, int, float, int]:
         cap = cv2.VideoCapture(source)
@@ -152,9 +159,9 @@ class CameraStream:
 
     def probe(self) -> bool:
         """Learn the camera's real resolution (main stream) and the decoded stream's FPS."""
-        ok, self.width, self.height, self.fps, self.frame_count = self._props(self.spec.source)
+        ok, self.width, self.height, self.fps, self.frame_count = self._props(self._resolve(self.spec.source))
         if self.spec.analysis_source:
-            a_ok, _, _, a_fps, a_n = self._props(self.spec.analysis_source)
+            a_ok, _, _, a_fps, a_n = self._props(self._resolve(self.spec.analysis_source))
             if a_ok:
                 self.fps, self.frame_count = a_fps, a_n
                 ok = True
@@ -185,7 +192,12 @@ class CameraStream:
     # ------------------------------------------------------------------ loop
     def _run(self) -> None:
         while not self._stop.is_set():
-            cap = cv2.VideoCapture(self.read_source)
+            try:
+                cap = cv2.VideoCapture(self._resolve(self.read_source))
+            except RuntimeError as e:  # gateway secret missing
+                self._set_status("offline", f"Camera {self.id}: {e}.")
+                self._stop.wait(max(self.reconnect_s, 30.0))
+                continue
             if not cap.isOpened():
                 self._set_status("offline", f"Camera {self.id} could not be opened. Retrying in {self.reconnect_s:.0f} s.")
                 self._stop.wait(self.reconnect_s)
@@ -207,6 +219,8 @@ class CameraStream:
                     else:
                         logbus.info("camera", f"Camera {self.id} video finished, restarting from the beginning.")
                 self.session_start = time.time()
+            elif self._restart_reason == "token":
+                continue  # gateway token about to expire: reopen at once with a new one, still online
             else:
                 self._set_status("offline", f"Camera {self.id} stream was lost. Reconnecting in {self.reconnect_s:.0f} s.")
                 self._stop.wait(self.reconnect_s)
@@ -254,7 +268,15 @@ class CameraStream:
         frame_period = 1.0 / self.fps if self.fps else 0.04
         failures = 0
         t_stat, n_stat = time.time(), 0
+        # gateway cameras: reopen with a fresh token before the current one expires
+        reopen_at = None
+        if gateway.is_gateway(self.read_source):
+            g = self.spec.extra.get("gateway") or {}
+            reopen_at = time.time() + float(g.get("reopen_seconds", 780))
         while not self._stop.is_set():
+            if reopen_at is not None and time.time() >= reopen_at:
+                self._restart_reason = "token"
+                return
             if self._generation is not None and self.clock.generation != self._generation:
                 self._restart_reason = "sync"  # another camera's video ended: restart together
                 return

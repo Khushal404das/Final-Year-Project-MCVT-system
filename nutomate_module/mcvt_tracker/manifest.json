@@ -1,0 +1,21 @@
+{
+  "key": "mcvt_tracker",
+  "title": "MCVT Vehicle Tracking",
+  "description": "Multi-camera vehicle tracking on the university CCTV cameras: live vehicles, vehicle journeys across cameras and the camera route used by the MCVT engine.",
+  "version": "1.0.0",
+  "menus": [
+    {
+      "group": "IT",
+      "icon": "dashboard",
+      "title": "Vehicle Tracking",
+      "page": "view_mcvt_tracker"
+    }
+  ],
+  "permissions": [
+    {
+      "code": "mcvt_tracker",
+      "name": "View & Manage MCVT Vehicle Tracking",
+      "category": "IT"
+    }
+  ]
+}

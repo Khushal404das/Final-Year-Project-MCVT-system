@@ -73,3 +73,8 @@ desktop.ini
 dataset/
 # draw.io backup files
 *.bkp
+# local Docker test credentials
+local-test/.env
+# LaTeX beamer temp files
+*.nav
+*.snm

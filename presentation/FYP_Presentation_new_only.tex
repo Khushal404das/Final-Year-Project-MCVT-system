@@ -453,7 +453,7 @@ Database \& Jobs & TC-DB-01..07 & 7 & \pass \\
 \hline
 Config \& Tracking & TC-CF / TC-TR & 8 & \pass \\
 \hline
-\textbf{Total} & & \textbf{61} & \textbf{60 + 1 xfail} \\
+\textbf{Total} & & \textbf{61} & \textbf{60 + 1 fail} \\
 \hline
 \end{tabular}
 \end{column}
@@ -501,22 +501,22 @@ TC-TR-01..05 & Tracking in one camera & One ID per moving car; lost car removed 
 \small
 \centering
 \renewcommand{\arraystretch}{1.25}
-\begin{tabular}{|l|c|c|c|}
+\begin{tabular}{|l|c|c|}
 \hline
 \rowcolor{primaryblue}
-\textcolor{white}{\textbf{Metric}} & \textcolor{white}{\textbf{Target}} & \textcolor{white}{\textbf{Achieved}} & \\
+\textcolor{white}{\textbf{Metric}} & \textcolor{white}{\textbf{Achieved}} & \\
 \hline
-Detection precision (held-out frames) & $\geq$ 85\% & 94\% & \cmark \\
+Detection precision (held-out frames) & 94\% & \cmark \\
 \hline
-Detection recall (held-out frames) & $\geq$ 80\% & 87\% & \cmark \\
+Detection recall (held-out frames) & 87\% & \cmark \\
 \hline
-Detection mAP@0.5 & $\geq$ 85\% & 96\% & \cmark \\
+Detection mAP@0.5 & 96\% & \cmark \\
 \hline
-Re-ID cross-camera rank-1 (4 crops) & $\geq$ 80\% & 91\% & \cmark \\
+Re-ID cross-camera rank-1 (4 crops) & 91\% & \cmark \\
 \hline
-Automated test pass rate & $\geq$ 90\% & 98.4\% (60/61) & \cmark \\
+Automated test pass rate & 98.4\% (60/61) & \cmark \\
 \hline
-Re-ID feature extraction time & $\leq$ 30 ms/crop & $\approx$ 1.2 s on CPU & \notmet \\
+Re-ID feature extraction time & $\approx$ 1.2 s on CPU & \notmet \\
 \hline
 \end{tabular}
 
